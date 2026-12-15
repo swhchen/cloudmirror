@@ -23,6 +23,14 @@ public class AssemblyEdge {
     private Integer latencyMs;
     private Boolean strong;
     private BigDecimal weight;
+    /** 调用方重试次数：重试风暴放大故障 */
+    private Integer retryCount;
+    /** 调用超时（毫秒）：传播耗时按「超时 × 尝试次数」估算 */
+    private Integer timeoutMs;
+    /** 熔断是否打开：打开的链路不再向下传播故障 */
+    private Boolean circuitOpen;
+    /** 是否可降级：可降级依赖把传播强度打折 */
+    private Boolean degradable;
     private String description;
     private LocalDateTime createdAt;
 
@@ -112,6 +120,38 @@ public class AssemblyEdge {
 
     public void setWeight(BigDecimal weight) {
         this.weight = weight;
+    }
+
+    public Integer getRetryCount() {
+        return retryCount;
+    }
+
+    public void setRetryCount(Integer retryCount) {
+        this.retryCount = retryCount;
+    }
+
+    public Integer getTimeoutMs() {
+        return timeoutMs;
+    }
+
+    public void setTimeoutMs(Integer timeoutMs) {
+        this.timeoutMs = timeoutMs;
+    }
+
+    public Boolean getCircuitOpen() {
+        return circuitOpen;
+    }
+
+    public void setCircuitOpen(Boolean circuitOpen) {
+        this.circuitOpen = circuitOpen;
+    }
+
+    public Boolean getDegradable() {
+        return degradable;
+    }
+
+    public void setDegradable(Boolean degradable) {
+        this.degradable = degradable;
     }
 
     public String getDescription() {

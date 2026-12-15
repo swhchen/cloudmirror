@@ -273,6 +273,67 @@ class ApiIntegrationTest {
         return r.path("data").path("id").asLong();
     }
 
+    // ---------- 连线参数编辑 ----------
+
+    @Test
+    @DisplayName("改连线参数：重试/超时/降级落库；原样再保存不判重复；R13 立刻报警")
+    void updateEdgeParams() throws Exception {
+        long projectId = createProject("改边-" + UUID.randomUUID());
+        long svcId = createNode(projectId, node("订单服务", "service")
+                .put("cpuRequest", 1).put("memRequestMb", 2048)
+                .ports(port(8081, "internal", null)).build());
+        long dbId = createNode(projectId, node("MySQL", "middleware")
+                .put("cpuRequest", 1).put("memRequestMb", 2048)
+                .ports(port(3306, "internal", null)).build());
+
+        long sourcePort = portIdOf(projectId, svcId, 8081);
+        long targetPort = portIdOf(projectId, dbId, 3306);
+        createEdge(projectId, "depends_on", svcId, dbId, sourcePort, targetPort);
+
+        JsonNode edges = read(mvc.perform(get("/api/projects/" + projectId + "/edges")).andReturn());
+        long edgeId = edges.path("data").get(0).path("id").asLong();
+        assertEquals(0, edges.path("data").get(0).path("retryCount").asInt(),
+                "新建连线默认不重试");
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("edgeKind", "depends_on");
+        body.put("sourceNodeId", svcId);
+        body.put("targetNodeId", dbId);
+        body.put("sourcePortId", sourcePort);
+        body.put("targetPortId", targetPort);
+        body.put("latencyMs", 20);
+        body.put("weight", 1.0);
+        body.put("retryCount", 5);
+        body.put("timeoutMs", 1500);
+        body.put("circuitOpen", false);
+        body.put("degradable", true);
+
+        MvcResult first = mvc.perform(put("/api/projects/" + projectId + "/edges/" + edgeId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body))).andReturn();
+        assertEquals(200, first.getResponse().getStatus(),
+                "更新失败：" + first.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        JsonNode updated = read(first).path("data");
+        assertEquals(5, updated.path("retryCount").asInt());
+        assertEquals(1500, updated.path("timeoutMs").asInt());
+        assertTrue(updated.path("degradable").asBoolean());
+
+        // 同样的参数再存一次：重复检查必须排除自己，否则用户点两下「保存」就 409
+        MvcResult second = mvc.perform(put("/api/projects/" + projectId + "/edges/" + edgeId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body))).andReturn();
+        assertEquals(200, second.getResponse().getStatus(),
+                "原样保存不应冲突：" + second.getResponse().getContentAsString(StandardCharsets.UTF_8));
+
+        // 新参数立刻进入校验引擎：R13 重试风暴应报警
+        MvcResult validate = mvc.perform(post("/api/projects/" + projectId + "/validate")
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn();
+        assertEquals(200, validate.getResponse().getStatus());
+        String text = validate.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(text.contains("R13"), "应触发 R13，实际：" + text);
+        assertTrue(text.contains("重试风暴"), "应给出重试风暴结论，实际：" + text);
+    }
+
     private long createNode(long projectId, Map<String, Object> body) throws Exception {
         JsonNode r = postOk("/api/projects/" + projectId + "/nodes", body);
         return r.path("data").path("id").asLong();

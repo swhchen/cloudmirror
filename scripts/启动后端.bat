@@ -11,11 +11,14 @@ if not exist "target\cloudmirror.jar" (
   exit /b 1
 )
 
-if "%JAVA_HOME%"=="" (
-  set "JAVA_HOME=C:\Users\swhc6\.jdks\openjdk-25.0.1"
+REM 数据库口令不再写死在代码/编排里：优先用 MYSQL_PASSWORD 环境变量，其次读 application-local.yml
+if not exist "src\main\resources\application-local.yml" (
+  echo [提示] 没找到 application-local.yml，将尝试用 MYSQL_PASSWORD 环境变量连接 MySQL
+  echo        如未设置该变量，可复制模板：
+  echo          copy src\main\resources\application-local.yml.example src\main\resources\application-local.yml
 )
 
-echo 启动后端 http://127.0.0.1:8080  （默认连接 MySQL）
+echo 启动后端 http://127.0.0.1:8080  （MySQL + local 配置）
 echo 健康检查 http://127.0.0.1:8080/api/health
-"%JAVA_HOME%\bin\java.exe" -jar target\cloudmirror.jar
+java -jar target\cloudmirror.jar --spring.profiles.active=local
 pause

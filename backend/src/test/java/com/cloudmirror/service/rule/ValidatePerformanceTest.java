@@ -15,6 +15,7 @@ import com.cloudmirror.service.rule.impl.R09CircularDependency;
 import com.cloudmirror.service.rule.impl.R10EntryUnreachable;
 import com.cloudmirror.service.rule.impl.R11OrphanNode;
 import com.cloudmirror.service.rule.impl.R12RedundancyIncomplete;
+import com.cloudmirror.service.rule.impl.R13RetryStorm;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +38,8 @@ class ValidatePerformanceTest {
                 new R01PortConflict(), new R02PortOutOfRange(), new R03PortMapConflict(),
                 new R04CpuOvercommit(), new R05MemOvercommit(), new R06DiskOvercommit(),
                 new R07DependencyMissing(), new R08NetworkUnreachable(), new R09CircularDependency(),
-                new R10EntryUnreachable(), new R11OrphanNode(), new R12RedundancyIncomplete()));
+                new R10EntryUnreachable(), new R11OrphanNode(), new R12RedundancyIncomplete(),
+                new R13RetryStorm()));
 
         ValidateContext ctx = largeTopology();
 

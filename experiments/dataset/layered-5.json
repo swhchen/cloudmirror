@@ -1,0 +1,150 @@
+{
+ "meta": {
+  "name": "layered-5",
+  "family": "layered",
+  "nodes": 5,
+  "edges": 6,
+  "variant": "base"
+ },
+ "nodes": [
+  {
+   "id": 1,
+   "name": "gateway-1",
+   "kind": "gateway",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 2,
+   "name": "svc-2",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 3,
+   "name": "svc-3",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 4,
+   "name": "db-4",
+   "kind": "middleware",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 5,
+   "name": "db-5",
+   "kind": "middleware",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  }
+ ],
+ "edges": [
+  {
+   "id": 1,
+   "sourceNodeId": 2,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 2,
+   "sourceNodeId": 3,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 3,
+   "sourceNodeId": 2,
+   "targetNodeId": 4,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 4,
+   "sourceNodeId": 3,
+   "targetNodeId": 4,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 5,
+   "sourceNodeId": 2,
+   "targetNodeId": 5,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 6,
+   "sourceNodeId": 3,
+   "targetNodeId": 5,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  }
+ ],
+ "faults": [
+  {
+   "id": 1,
+   "nodeId": 4,
+   "nodeName": "db-4",
+   "type": "node_down",
+   "severity": "high"
+  }
+ ],
+ "includeBaseline": true
+}

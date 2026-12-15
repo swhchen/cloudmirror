@@ -54,6 +54,33 @@ public class EdgeService {
     @Transactional
     public EdgeDtos.VO create(Long projectId, EdgeDtos.SaveReq req) {
         projectService.require(projectId);
+        AssemblyEdge edge = new AssemblyEdge();
+        edge.setProjectId(projectId);
+        applyTo(projectId, req, edge, null);
+        edge.setCreatedAt(LocalDateTime.now());
+        edgeMapper.insert(edge);
+        return toVO(edge);
+    }
+
+    /**
+     * 更新连线参数（端点、类型、带宽/延迟、权重、重试/超时、熔断/降级）。
+     *
+     * <p>校验规则与创建一致，只是重复连线检查要排除自己，否则「原样保存」会被判成重复。
+     */
+    @Transactional
+    public EdgeDtos.VO update(Long projectId, Long edgeId, EdgeDtos.SaveReq req) {
+        projectService.require(projectId);
+        AssemblyEdge edge = edgeMapper.selectById(edgeId);
+        if (edge == null || !edge.getProjectId().equals(projectId)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "连线不存在或不属于该工程：" + edgeId);
+        }
+        applyTo(projectId, req, edge, edgeId);
+        edgeMapper.updateById(edge);
+        return toVO(edge);
+    }
+
+    /** 校验 + 把请求字段写到实体上（创建与更新共用，避免两套规则漂移） */
+    private void applyTo(Long projectId, EdgeDtos.SaveReq req, AssemblyEdge edge, Long excludeEdgeId) {
         if (!KINDS.contains(req.edgeKind())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "不支持的连线类型：" + req.edgeKind());
         }
@@ -74,19 +101,20 @@ public class EdgeService {
         checkPort(sourcePortId, source.getId(), "源端口");
         checkPort(targetPortId, target.getId(), "目标端口");
 
-        boolean duplicated = edgeMapper.selectCount(Wrappers.<AssemblyEdge>lambdaQuery()
+        var duplicateQuery = Wrappers.<AssemblyEdge>lambdaQuery()
                 .eq(AssemblyEdge::getProjectId, projectId)
                 .eq(AssemblyEdge::getSourceNodeId, source.getId())
                 .eq(AssemblyEdge::getTargetNodeId, target.getId())
                 .eq(AssemblyEdge::getEdgeKind, req.edgeKind())
                 .eq(AssemblyEdge::getSourcePortId, sourcePortId)
-                .eq(AssemblyEdge::getTargetPortId, targetPortId)) > 0;
-        if (duplicated) {
+                .eq(AssemblyEdge::getTargetPortId, targetPortId);
+        if (excludeEdgeId != null) {
+            duplicateQuery.ne(AssemblyEdge::getId, excludeEdgeId);
+        }
+        if (edgeMapper.selectCount(duplicateQuery) > 0) {
             throw new BusinessException(ErrorCode.CONFLICT, "相同的连线已存在");
         }
 
-        AssemblyEdge edge = new AssemblyEdge();
-        edge.setProjectId(projectId);
         edge.setSourceNodeId(source.getId());
         edge.setTargetNodeId(target.getId());
         edge.setEdgeKind(req.edgeKind());
@@ -96,10 +124,11 @@ public class EdgeService {
         edge.setLatencyMs(req.latencyMs());
         edge.setStrong(req.strong() == null || req.strong());
         edge.setWeight(req.weight() == null ? BigDecimal.ONE : req.weight());
+        edge.setRetryCount(req.retryCount() == null ? 0 : req.retryCount());
+        edge.setTimeoutMs(req.timeoutMs() == null ? 0 : req.timeoutMs());
+        edge.setCircuitOpen(req.circuitOpen() != null && req.circuitOpen());
+        edge.setDegradable(req.degradable() != null && req.degradable());
         edge.setDescription(req.description());
-        edge.setCreatedAt(LocalDateTime.now());
-        edgeMapper.insert(edge);
-        return toVO(edge);
     }
 
     @Transactional
@@ -130,6 +159,11 @@ public class EdgeService {
     private EdgeDtos.VO toVO(AssemblyEdge e) {
         return new EdgeDtos.VO(e.getId(), e.getEdgeKind(), e.getSourceNodeId(), e.getTargetNodeId(),
                 e.getSourcePortId(), e.getTargetPortId(), e.getBandwidthMbps(), e.getLatencyMs(),
-                e.getStrong(), e.getWeight(), e.getDescription());
+                e.getStrong(), e.getWeight(),
+                e.getRetryCount() == null ? 0 : e.getRetryCount(),
+                e.getTimeoutMs() == null ? 0 : e.getTimeoutMs(),
+                e.getCircuitOpen() != null && e.getCircuitOpen(),
+                e.getDegradable() != null && e.getDegradable(),
+                e.getDescription());
     }
 }

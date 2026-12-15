@@ -1,0 +1,241 @@
+{
+ "meta": {
+  "name": "star-10",
+  "family": "star",
+  "nodes": 10,
+  "edges": 9,
+  "variant": "base"
+ },
+ "nodes": [
+  {
+   "id": 1,
+   "name": "db-1",
+   "kind": "middleware",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 2,
+   "name": "svc-2",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 3,
+   "name": "svc-3",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 4,
+   "name": "svc-4",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 5,
+   "name": "svc-5",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 6,
+   "name": "svc-6",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 7,
+   "name": "svc-7",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 8,
+   "name": "svc-8",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 9,
+   "name": "svc-9",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  },
+  {
+   "id": 10,
+   "name": "svc-10",
+   "kind": "service",
+   "cpuCores": 8,
+   "cpuRequest": 0.5,
+   "memTotalMb": 16384,
+   "memRequestMb": 1024,
+   "diskGb": 500,
+   "status": "healthy"
+  }
+ ],
+ "edges": [
+  {
+   "id": 2,
+   "sourceNodeId": 2,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 3,
+   "sourceNodeId": 3,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 4,
+   "sourceNodeId": 4,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 5,
+   "sourceNodeId": 5,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 6,
+   "sourceNodeId": 6,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 7,
+   "sourceNodeId": 7,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 8,
+   "sourceNodeId": 8,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 9,
+   "sourceNodeId": 9,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  },
+  {
+   "id": 10,
+   "sourceNodeId": 10,
+   "targetNodeId": 1,
+   "kind": "depends_on",
+   "weight": 0.9,
+   "latencyMs": 20,
+   "retryCount": 0,
+   "timeoutMs": 0,
+   "circuitOpen": false,
+   "degradable": false
+  }
+ ],
+ "faults": [
+  {
+   "id": 1,
+   "nodeId": 1,
+   "nodeName": "db-1",
+   "type": "node_down",
+   "severity": "high"
+  }
+ ],
+ "includeBaseline": true
+}

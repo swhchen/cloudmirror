@@ -18,7 +18,11 @@ import java.util.stream.Collectors;
  * E4 多动作恢复序列。
  *
  * <p>不再只推荐「一个动作」，而是为每个故障节点挑一个恢复动作（重启 / 切备 / 隔离），
- * 枚举所有组合，按「总耗时 + 30×成本 + 30×风险」选最优，并给出动作执行顺序与次优方案。
+ * 枚举所有组合，先做 <b>Pareto 非支配排序</b>（耗时 / 成本 / 风险三个维度互不比较优劣），
+ * 再在其中按加权分选一个「推荐项」，并给出次优方案与完整前沿。
+ *
+ * <p>为什么要 Pareto：三个目标本质冲突（切备最快但成本高，隔离最便宜但会让节点下线），
+ * 用加权分压成一维会掩盖权衡关系。前沿让决策者看到「哪些方案是真正没被别人全面压过的」。
  *
  * <p>约束：隔离不能切断所有用户入口的依赖；每个故障节点必须被某个动作处理。
  * 组合数 ≤ 3^故障数（实际场景故障数很少），无随机数、结果确定。
@@ -39,6 +43,26 @@ public class RecoveryPlanner {
     /** 隔离会把节点永久下线（不恢复服务），风险权重必须显著高于重启/切备 */
     private static final int RISK_ISOLATE = 8;
 
+    /** 加权分权重（可配置：秒 + cost×成本 + risk×风险） */
+    private final int weightTime;
+    private final int weightCost;
+    private final int weightRisk;
+
+    /** 单测用默认构造器 */
+    public RecoveryPlanner() {
+        this(1, 30, 30);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public RecoveryPlanner(
+            @org.springframework.beans.factory.annotation.Value("${cloudmirror.recovery.weights.time:1}") int weightTime,
+            @org.springframework.beans.factory.annotation.Value("${cloudmirror.recovery.weights.cost:30}") int weightCost,
+            @org.springframework.beans.factory.annotation.Value("${cloudmirror.recovery.weights.risk:30}") int weightRisk) {
+        this.weightTime = Math.max(0, weightTime);
+        this.weightCost = Math.max(0, weightCost);
+        this.weightRisk = Math.max(0, weightRisk);
+    }
+
     public record SequenceAction(long faultId,
                                  long nodeId,
                                  String nodeName,
@@ -53,11 +77,18 @@ public class RecoveryPlanner {
                                int totalCostUnits,
                                int totalRiskUnits,
                                int score,
+                               boolean paretoOptimal,
                                String description) {
     }
 
+    /**
+     * @param best         加权分最优方案（兼容旧调用方）
+     * @param alternatives 加权分次优方案（最多 2 个）
+     * @param pareto       Pareto 最优前沿（耗时/成本/风险互不支配的方案全集）
+     */
     public record PlannerResult(SequencePlan best,
                                 List<SequencePlan> alternatives,
+                                List<SequencePlan> pareto,
                                 String summary) {
     }
 
@@ -68,7 +99,7 @@ public class RecoveryPlanner {
         Map<Long, String> names = new HashMap<>();
         nodes.forEach(n -> names.put(n.id(), n.name()));
         if (faults.isEmpty()) {
-            return new PlannerResult(null, List.of(), "当前没有激活故障，无需恢复序列");
+            return new PlannerResult(null, List.of(), List.of(), "当前没有激活故障，无需恢复序列");
         }
 
         Set<Long> faulty = faults.stream().map(Fault::nodeId).collect(Collectors.toCollection(LinkedHashSet::new));
@@ -101,20 +132,64 @@ public class RecoveryPlanner {
         List<SequencePlan> plans = new ArrayList<>();
         enumerate(options, 0, new ArrayList<>(), plans, entries, dependsBySource);
 
-        plans.sort(Comparator.comparingInt(SequencePlan::score)
-                .thenComparingInt(p -> p.actions().size())
-                .thenComparing(SequencePlan::description));
-
         if (plans.isEmpty()) {
-            return new PlannerResult(null, List.of(),
+            return new PlannerResult(null, List.of(), List.of(),
                     "没有可行的恢复动作组合：故障类型不可重启、无合格备用节点，隔离又会切断业务入口");
         }
-        SequencePlan best = plans.get(0);
-        List<SequencePlan> alternatives = plans.stream().skip(1).limit(2).toList();
-        String summary = String.format("推荐 %d 步恢复：%s（预计 %d 秒，成本 %d，风险 %d）",
+
+        // 1) Pareto 非支配排序：找出「没有任何方案能在三个维度上全面压过它」的方案
+        List<SequencePlan> pareto = paretoFront(plans);
+
+        // 2) 在 Pareto 前沿里按加权分选推荐项（不在前沿里的方案一定被支配，直接淘汰）
+        List<SequencePlan> ranked = pareto.stream()
+                .sorted(Comparator.comparingInt(SequencePlan::score)
+                        .thenComparingInt(p -> p.actions().size())
+                        .thenComparing(SequencePlan::description))
+                .toList();
+
+        SequencePlan best = ranked.get(0);
+        List<SequencePlan> alternatives = ranked.stream().skip(1).limit(2).toList();
+
+        String summary = String.format("推荐 %d 步恢复：%s（预计 %d 秒，成本 %d，风险 %d）；"
+                        + "可行方案 %d 个，其中 Pareto 最优 %d 个",
                 best.actions().size(), best.description(), best.totalSeconds(),
-                best.totalCostUnits(), best.totalRiskUnits());
-        return new PlannerResult(best, alternatives, summary);
+                best.totalCostUnits(), best.totalRiskUnits(), plans.size(), pareto.size());
+        return new PlannerResult(best, alternatives, pareto, summary);
+    }
+
+    // ---------- Pareto 前沿 ----------
+
+    /** 非支配排序：a 支配 b 当且仅当三个维度都不差且至少一个更好 */
+    private List<SequencePlan> paretoFront(List<SequencePlan> plans) {
+        List<SequencePlan> front = new ArrayList<>();
+        for (SequencePlan p : plans) {
+            boolean dominated = plans.stream()
+                    .anyMatch(other -> other != p && dominates(other, p));
+            if (!dominated && front.stream().noneMatch(f -> sameVector(f, p))) {
+                front.add(new SequencePlan(p.actions(), p.totalSeconds(), p.totalCostUnits(),
+                        p.totalRiskUnits(), p.score(), true, p.description()));
+            }
+        }
+        front.sort(Comparator.comparingInt(SequencePlan::totalSeconds)
+                .thenComparingInt(SequencePlan::totalCostUnits)
+                .thenComparingInt(SequencePlan::totalRiskUnits));
+        return List.copyOf(front);
+    }
+
+    private boolean dominates(SequencePlan a, SequencePlan b) {
+        boolean noWorse = a.totalSeconds() <= b.totalSeconds()
+                && a.totalCostUnits() <= b.totalCostUnits()
+                && a.totalRiskUnits() <= b.totalRiskUnits();
+        boolean strictlyBetter = a.totalSeconds() < b.totalSeconds()
+                || a.totalCostUnits() < b.totalCostUnits()
+                || a.totalRiskUnits() < b.totalRiskUnits();
+        return noWorse && strictlyBetter;
+    }
+
+    private boolean sameVector(SequencePlan a, SequencePlan b) {
+        return a.totalSeconds() == b.totalSeconds()
+                && a.totalCostUnits() == b.totalCostUnits()
+                && a.totalRiskUnits() == b.totalRiskUnits();
     }
 
     // ---------- 内部 ----------
@@ -186,13 +261,13 @@ public class RecoveryPlanner {
         int seconds = ordered.stream().mapToInt(SequenceAction::seconds).sum();
         int cost = ordered.stream().mapToInt(SequenceAction::costUnits).sum();
         int risk = ordered.stream().mapToInt(SequenceAction::riskUnits).sum();
-        int score = seconds + 30 * cost + 30 * risk;
+        int score = weightTime * seconds + weightCost * cost + weightRisk * risk;
 
         String description = ordered.stream()
                 .map(a -> String.format("%s %s(%ds)", verb(a.type()), a.nodeName(), a.seconds()))
                 .collect(Collectors.joining(" → "));
 
-        out.add(new SequencePlan(List.copyOf(ordered), seconds, cost, risk, score, description));
+        out.add(new SequencePlan(List.copyOf(ordered), seconds, cost, risk, score, false, description));
     }
 
     private String verb(StrategyType type) {

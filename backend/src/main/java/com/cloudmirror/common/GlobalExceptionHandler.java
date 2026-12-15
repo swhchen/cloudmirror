@@ -6,6 +6,7 @@ import org.slf4j.MDC;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -43,6 +44,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Result<Void>> handleNoResource(NoResourceFoundException e) {
         // 路径不存在：正常 404，不当作系统异常记录，避免日志噪音
         return ResponseEntity.status(404).body(Result.fail(ErrorCode.NOT_FOUND, "接口不存在：" + e.getResourcePath()));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Result<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+        // 方法不对（比如 GET 接口用 POST 调）：405，不是系统故障，不记 ERROR
+        String allowed = e.getSupportedHttpMethods() == null ? "" :
+                e.getSupportedHttpMethods().stream().map(Object::toString).sorted()
+                        .reduce((a, b) -> a + ", " + b).orElse("");
+        return ResponseEntity.status(405).body(Result.fail(ErrorCode.BAD_REQUEST,
+                "请求方法不支持：" + e.getMethod() + (allowed.isEmpty() ? "" : "，可用方法 " + allowed)));
     }
 
     @ExceptionHandler(Exception.class)

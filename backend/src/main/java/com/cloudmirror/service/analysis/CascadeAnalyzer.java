@@ -31,8 +31,23 @@ import java.util.Set;
 public class CascadeAnalyzer {
 
     private static final int MAX_ROUNDS = 6;
-    /** 平时负载占容量的比例（可解释的假设，不是随机数） */
-    private static final double BASELINE_UTILIZATION = 0.6;
+
+    /** 平时负载占容量的比例：可配置假设（application.yml: cloudmirror.analysis.baseline-utilization） */
+    private final double baselineUtilization;
+
+    /** Spring 注入用构造器 */
+    @org.springframework.beans.factory.annotation.Autowired
+    public CascadeAnalyzer(
+            @org.springframework.beans.factory.annotation.Value("${cloudmirror.analysis.baseline-utilization:0.6}")
+            double baselineUtilization) {
+        this.baselineUtilization = baselineUtilization <= 0 || baselineUtilization > 1
+                ? 0.6 : baselineUtilization;
+    }
+
+    /** 单测 / 无配置环境下的默认构造器：0.6 基线 */
+    public CascadeAnalyzer() {
+        this(0.6);
+    }
 
     /**
      * @param reason 过载原因（含具体数字）
@@ -61,7 +76,7 @@ public class CascadeAnalyzer {
 
         Map<Long, Double> load = new HashMap<>();
         for (ValidationModel.Node n : nodes) {
-            load.put(n.id(), capacity(n) * BASELINE_UTILIZATION);
+            load.put(n.id(), capacity(n) * baselineUtilization);
         }
 
         List<CascadeEvent> events = new ArrayList<>();
@@ -92,8 +107,8 @@ public class CascadeAnalyzer {
                     continue;
                 }
 
-                double transferred = capacity(byId.get(faulted)) * BASELINE_UTILIZATION;
-                double newLoad = load.getOrDefault(standby.id(), capacity(standby) * BASELINE_UTILIZATION) + transferred;
+                double transferred = capacity(byId.get(faulted)) * baselineUtilization;
+                double newLoad = load.getOrDefault(standby.id(), capacity(standby) * baselineUtilization) + transferred;
                 load.put(standby.id(), newLoad);
                 double cap = capacity(standby);
                 if (newLoad > cap + 1e-9) {

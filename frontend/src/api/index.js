@@ -19,6 +19,8 @@ export const savePositions = (id, positions) =>
 // ---------- 连线 ----------
 export const listEdges = (id) => http.get(`/projects/${id}/edges`)
 export const createEdge = (id, body) => http.post(`/projects/${id}/edges`, body)
+export const updateEdge = (id, edgeId, body) =>
+  http.put(`/projects/${id}/edges/${edgeId}`, body)
 export const deleteEdge = (id, edgeId) => http.delete(`/projects/${id}/edges/${edgeId}`)
 
 // ---------- 型号 ----------
@@ -54,6 +56,13 @@ export const getInsights = (id) => http.get(`/projects/${id}/insights`)
 
 // ---------- AI 诊断 ----------
 export const diagnose = (id) => http.post(`/projects/${id}/ai/diagnose`)
+
+// ---------- 规则阈值 ----------
+export const listRules = () => http.get('/rules')
+export const updateRule = (code, body) => http.put(`/rules/${code}`, body)
+
+// ---------- AI 服务状态 ----------
+export const aiHealth = () => http.get('/ai/health')
 
 // ---------- 冗余组 ----------
 export const listGroups = (id) => http.get(`/projects/${id}/redundancy-groups`)

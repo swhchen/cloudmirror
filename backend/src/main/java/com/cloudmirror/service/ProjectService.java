@@ -6,6 +6,7 @@ import com.cloudmirror.common.CurrentUser;
 import com.cloudmirror.common.ErrorCode;
 import com.cloudmirror.dto.ProjectDtos;
 import com.cloudmirror.entity.AnalysisAffectedNode;
+import com.cloudmirror.entity.AiDiagnosis;
 import com.cloudmirror.entity.AnalysisFaultSource;
 import com.cloudmirror.entity.AnalysisPathStep;
 import com.cloudmirror.entity.AssemblyEdge;
@@ -20,6 +21,7 @@ import com.cloudmirror.entity.RecoveryPlan;
 import com.cloudmirror.entity.RecoveryStrategy;
 import com.cloudmirror.entity.RedundancyGroup;
 import com.cloudmirror.entity.RedundancyMember;
+import com.cloudmirror.mapper.AiDiagnosisMapper;
 import com.cloudmirror.mapper.AnalysisAffectedNodeMapper;
 import com.cloudmirror.mapper.AnalysisFaultSourceMapper;
 import com.cloudmirror.mapper.AnalysisPathStepMapper;
@@ -61,6 +63,7 @@ public class ProjectService {
     private final CheckItemMapper checkItemMapper;
     private final RedundancyGroupMapper redundancyGroupMapper;
     private final RedundancyMemberMapper redundancyMemberMapper;
+    private final AiDiagnosisMapper aiDiagnosisMapper;
 
     public ProjectService(ProjectMapper projectMapper,
                           AssemblyNodeMapper nodeMapper,
@@ -76,7 +79,8 @@ public class ProjectService {
                           CheckRunMapper checkRunMapper,
                           CheckItemMapper checkItemMapper,
                           RedundancyGroupMapper redundancyGroupMapper,
-                          RedundancyMemberMapper redundancyMemberMapper) {
+                          RedundancyMemberMapper redundancyMemberMapper,
+                          AiDiagnosisMapper aiDiagnosisMapper) {
         this.projectMapper = projectMapper;
         this.nodeMapper = nodeMapper;
         this.edgeMapper = edgeMapper;
@@ -92,6 +96,7 @@ public class ProjectService {
         this.checkItemMapper = checkItemMapper;
         this.redundancyGroupMapper = redundancyGroupMapper;
         this.redundancyMemberMapper = redundancyMemberMapper;
+        this.aiDiagnosisMapper = aiDiagnosisMapper;
     }
 
     public List<ProjectDtos.VO> list() {
@@ -238,14 +243,25 @@ public class ProjectService {
         }
 
         // 8) 节点 & 工程
+        aiDiagnosisMapper.delete(Wrappers.<AiDiagnosis>lambdaQuery()
+                .eq(AiDiagnosis::getProjectId, id));
         nodeMapper.delete(Wrappers.<AssemblyNode>lambdaQuery().eq(AssemblyNode::getProjectId, id));
         projectMapper.deleteById(id);
     }
 
+    /**
+     * 取工程并校验归属：所有按 projectId 操作的接口都会经过这里，越权直接 403。
+     *
+     * <p>库里的历史数据 owner_id 为 0（本地默认用户），与默认请求身份一致，因此单机使用无感。
+     */
     public Project require(Long id) {
         Project p = id == null ? null : projectMapper.selectById(id);
         if (p == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "工程不存在：" + id);
+        }
+        long ownerId = p.getOwnerId() == null ? CurrentUser.LOCAL_USER : p.getOwnerId();
+        if (ownerId != CurrentUser.id()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "无权访问该工程：" + id);
         }
         return p;
     }

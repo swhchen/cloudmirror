@@ -92,6 +92,10 @@ CREATE TABLE IF NOT EXISTS asm_edge (
   latency_ms     INT,
   strong         TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=强依赖，0=弱依赖（传播衰减用）',
   weight         DECIMAL(4,2) NOT NULL DEFAULT 1.00 COMMENT '传播强度权重',
+  retry_count    INT NOT NULL DEFAULT 0 COMMENT '调用方重试次数：重试风暴放大故障',
+  timeout_ms     INT NOT NULL DEFAULT 0 COMMENT '调用超时（毫秒），传播耗时按超时×尝试次数估算',
+  circuit_open   TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1=已熔断，故障不再沿此链路传播',
+  degradable     TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1=可降级，传播强度打折',
   description    VARCHAR(300),
   created_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uk_edge (project_id, source_node_id, target_node_id, edge_kind, source_port_id, target_port_id),
@@ -282,3 +286,31 @@ CREATE TABLE IF NOT EXISTS recovery_strategy (
   checks_json              VARCHAR(2000),
   KEY idx_rs_plan (plan_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='策略评估（明细以 JSON 存，避免过度拆表）';
+-- ============================================================
+-- AI 诊断记录（可追溯：诊断结论与当时的推演快照/模型/耗时一起留痕）
+-- ============================================================
+CREATE TABLE IF NOT EXISTS ai_diagnosis (
+  id            BIGINT PRIMARY KEY AUTO_INCREMENT,
+  project_id    BIGINT NOT NULL,
+  analysis_id   BIGINT COMMENT '关联的推演快照（可空）',
+  source        VARCHAR(30) NOT NULL COMMENT 'llm / fallback / local-fallback',
+  model         VARCHAR(60) COMMENT '实际使用的模型名',
+  latency_ms    INT COMMENT 'AI 服务耗时',
+  degraded_reason VARCHAR(500) COMMENT '降级原因（连不上 / 非 200 / 超时）',
+  evidence_json VARCHAR(1500) COMMENT '喂给模型的证据摘要（故障源 + 受影响节点）',
+  content       TEXT NOT NULL COMMENT '诊断正文',
+  created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_ai_project (project_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 诊断记录';
+
+CREATE TABLE IF NOT EXISTS asm_rule_config (
+  id                BIGINT PRIMARY KEY AUTO_INCREMENT,
+  rule_code         VARCHAR(10) NOT NULL COMMENT '规则编号，如 R04',
+  enabled           TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否参与校验',
+  weight            DECIMAL(4,2) NOT NULL DEFAULT 1.00 COMMENT '计分权重',
+  severity_override VARCHAR(10) COMMENT 'ERROR/WARN/INFO，空=用规则默认级别',
+  params            VARCHAR(500) COMMENT '阈值参数 JSON，如 {"tolerance":1.2}',
+  note              VARCHAR(200),
+  updated_at        DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_rule_code (rule_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='校验规则运行时配置';

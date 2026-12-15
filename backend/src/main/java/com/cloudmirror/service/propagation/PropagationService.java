@@ -29,6 +29,9 @@ import java.util.Set;
  *   <li>容量感知（E1）：传播强度 = 边权累乘 × 依赖方容量余量放大系数</li>
  *   <li><b>依赖冗余度</b>：受影响节点还有其它健康下游时，强度按「受影响依赖数 / 总依赖数」打折</li>
  *   <li><b>时间窗</b>：按边上的延迟累加传播耗时，可只算「T 秒内」会波及的节点</li>
+ *   <li><b>重试风暴</b>：边的重试次数参与强度放大（1 + 0.15×重试数，上限 +100%）</li>
+ *   <li><b>超时等待</b>：配了 timeoutMs 的边按「超时 × 尝试次数」计算到达耗时</li>
+ *   <li><b>熔断与降级</b>：熔断打开的链路不再传播；可降级依赖按配置系数打折</li>
  *   <li>确定性：不排序的集合一律先排序，无随机数，同样输入永远同样输出</li>
  * </ul>
  */
@@ -37,6 +40,27 @@ public class PropagationService {
 
     /** 必崩阈值 */
     public static final double CERTAIN_THRESHOLD = 0.6;
+
+    /** 重试放大系数：每多一次重试，传播强度增加多少（可配置） */
+    private final double retryAmplification;
+    /** 可降级依赖的吸收系数（可配置） */
+    private final double degradationAbsorption;
+
+    /** 单测用默认构造器 */
+    public PropagationService() {
+        this(0.15, 0.7);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PropagationService(
+            @org.springframework.beans.factory.annotation.Value("${cloudmirror.analysis.retry-amplification:0.15}")
+            double retryAmplification,
+            @org.springframework.beans.factory.annotation.Value("${cloudmirror.analysis.degradation-absorption:0.7}")
+            double degradationAbsorption) {
+        this.retryAmplification = Math.max(0.0, retryAmplification);
+        this.degradationAbsorption = degradationAbsorption <= 0 || degradationAbsorption > 1
+                ? 0.7 : degradationAbsorption;
+    }
 
     public PropagationResult propagate(List<ValidationModel.Node> nodes,
                                        List<ValidationModel.Edge> edges,
@@ -100,17 +124,25 @@ public class PropagationService {
                 if (!nodeById.containsKey(up) || distance.containsKey(up)) {
                     continue;                        // 环路安全 + 只记最短
                 }
+                // 熔断打开：调用方已经停掉流量，故障不会沿这条链路继续扩散
+                if (e.circuitOpen()) {
+                    continue;
+                }
                 distance.put(up, distance.get(cur) + 1);
                 parentNode.put(up, cur);
                 parentEdge.put(up, e);
                 sourceOf.put(up, sourceOf.get(cur));
 
                 double edgeWeight = e.weight() <= 0 ? 1.0 : e.weight();
-                double amplified = strength.get(cur) * edgeWeight * amplification(up, saturation);
+                // 重试风暴：重试次数越多，故障时对下游的压力越大（上限 +100%）
+                double retryFactor = 1.0 + Math.min(1.0, retryAmplification * Math.max(0, e.retryCount()));
+                // 可降级依赖：调用方有兜底逻辑，冲击被吸收一部分
+                double degradeFactor = e.degradable() ? degradationAbsorption : 1.0;
+                double amplified = strength.get(cur) * edgeWeight * retryFactor * degradeFactor
+                        * amplification(up, saturation);
                 strength.put(up, Math.min(1.0, amplified));
 
-                long latency = e.latencyMs() == null ? 0L : e.latencyMs();
-                arrival.put(up, arrival.getOrDefault(cur, 0L) + latency);
+                arrival.put(up, arrival.getOrDefault(cur, 0L) + hopLatency(e));
 
                 queue.add(up);
             }
@@ -151,6 +183,20 @@ public class PropagationService {
     }
 
     // ---------- 容量感知（E1） ----------
+
+    /**
+     * 单跳到达耗时：
+     * <ul>
+     *   <li>配了调用超时 → 故障时调用方要等到超时，重试则叠加等待（超时 × 尝试次数）</li>
+     *   <li>没配超时 → 退化用固有延迟 latencyMs</li>
+     * </ul>
+     */
+    private long hopLatency(ValidationModel.Edge e) {
+        if (e.timeoutMs() > 0) {
+            return (long) e.timeoutMs() * (Math.max(0, e.retryCount()) + 1L);
+        }
+        return e.latencyMs() == null ? 0L : e.latencyMs();
+    }
 
     private Map<Long, Double> saturation(List<ValidationModel.Node> nodes,
                                          List<ValidationModel.Edge> edges) {

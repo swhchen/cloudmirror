@@ -127,7 +127,10 @@ public class ValidationRunner {
                 .map(e -> new ValidationModel.Edge(e.getId(), e.getSourceNodeId(), e.getTargetNodeId(),
                         e.getEdgeKind(), l(e.getSourcePortId()), l(e.getTargetPortId()),
                         e.getStrong() == null || e.getStrong(), d(e.getWeight()),
-                        e.getBandwidthMbps(), e.getLatencyMs()))
+                        e.getBandwidthMbps(), e.getLatencyMs(),
+                        i(e.getRetryCount()), i(e.getTimeoutMs()),
+                        e.getCircuitOpen() != null && e.getCircuitOpen(),
+                        e.getDegradable() != null && e.getDegradable()))
                 .toList();
         // 冗余组参与 R12 校验（主备完整性）
         return new ValidateContext(modelNodes, modelPorts, modelEdges,

@@ -24,7 +24,14 @@ public record ValidateResult(boolean runnable,
      * 单条规则的状态。
      *
      * @param issueCount 该规则报出的问题数（0 表示通过）
+     * @param enabled    是否参与本次校验（被配置关掉的规则恒为通过，但会标出未启用）
      */
-    public record RuleStatus(String code, String name, Severity severity, boolean passed, int issueCount) {
+    public record RuleStatus(String code, String name, Severity severity,
+                             boolean passed, int issueCount, boolean enabled) {
+
+        /** 兼容旧构造：默认启用 */
+        public RuleStatus(String code, String name, Severity severity, boolean passed, int issueCount) {
+            this(code, name, severity, passed, issueCount, true);
+        }
     }
 }

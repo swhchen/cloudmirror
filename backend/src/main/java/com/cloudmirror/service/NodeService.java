@@ -69,6 +69,7 @@ public class NodeService {
     public NodeDtos.VO create(Long projectId, NodeDtos.SaveReq req) {
         projectService.require(projectId);
         requireNameFree(projectId, req.name(), null);
+        checkPosition(req.posX(), req.posY());
 
         AssemblyNode node = new AssemblyNode();
         node.setProjectId(projectId);
@@ -104,6 +105,7 @@ public class NodeService {
         projectService.require(projectId);
         AssemblyNode node = require(projectId, nodeId);
         requireNameFree(projectId, req.name(), nodeId);
+        checkPosition(req.posX(), req.posY());
 
         node.setName(req.name());
         node.setNodeKind(req.nodeKind());
@@ -231,6 +233,7 @@ public class NodeService {
         projectService.require(projectId);
         for (NodeDtos.Position p : req.positions()) {
             AssemblyNode node = require(projectId, p.id());
+            checkPosition(p.x(), p.y());
             if (p.x() != null) {
                 node.setPosX(p.x());
             }
@@ -290,6 +293,22 @@ public class NodeService {
         validatePorts(ports);
         for (NodeDtos.PortReq p : ports) {
             insertPort(nodeId, p);
+        }
+    }
+
+    /** 画布坐标范围校验：±100 万像素内，且不能是 NaN / Infinity */
+    private void checkPosition(Double x, Double y) {
+        checkCoordinate(x, "X");
+        checkCoordinate(y, "Y");
+    }
+
+    private void checkCoordinate(Double value, String axis) {
+        if (value == null) {
+            return;
+        }
+        if (value.isNaN() || value.isInfinite() || Math.abs(value) > NodeDtos.POS_LIMIT) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "画布坐标 " + axis + " 超出允许范围（±" + (long) NodeDtos.POS_LIMIT + "）：" + value);
         }
     }
 

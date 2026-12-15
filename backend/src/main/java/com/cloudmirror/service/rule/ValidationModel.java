@@ -93,7 +93,15 @@ public final class ValidationModel {
         }
     }
 
-    /** 连线（带宽/延迟可为空，时间窗传播会用到 latencyMs） */
+    /**
+     * 连线。
+     *
+     * @param latencyMs    单跳固有延迟（毫秒，可为空）
+     * @param retryCount   调用方重试次数：重试风暴会让故障放大、到达时间变长
+     * @param timeoutMs    调用超时（毫秒，0 = 未配置）
+     * @param circuitOpen  熔断打开：故障不再沿这条边传播
+     * @param degradable   可降级：依赖方有兜底，传播强度打折
+     */
     public record Edge(Long id,
                        Long sourceNodeId,
                        Long targetNodeId,
@@ -103,12 +111,25 @@ public final class ValidationModel {
                        boolean strong,
                        double weight,
                        Integer bandwidthMbps,
-                       Integer latencyMs) {
+                       Integer latencyMs,
+                       int retryCount,
+                       int timeoutMs,
+                       boolean circuitOpen,
+                       boolean degradable) {
 
         /** 便捷构造：不带带宽/延迟 */
         public Edge(Long id, Long sourceNodeId, Long targetNodeId, String kind,
                     Long sourcePortId, Long targetPortId, boolean strong, double weight) {
-            this(id, sourceNodeId, targetNodeId, kind, sourcePortId, targetPortId, strong, weight, null, null);
+            this(id, sourceNodeId, targetNodeId, kind, sourcePortId, targetPortId, strong, weight,
+                    null, null, 0, 0, false, false);
+        }
+
+        /** 便捷构造：带带宽/延迟，不带失效语义 */
+        public Edge(Long id, Long sourceNodeId, Long targetNodeId, String kind,
+                    Long sourcePortId, Long targetPortId, boolean strong, double weight,
+                    Integer bandwidthMbps, Integer latencyMs) {
+            this(id, sourceNodeId, targetNodeId, kind, sourcePortId, targetPortId, strong, weight,
+                    bandwidthMbps, latencyMs, 0, 0, false, false);
         }
     }
 

@@ -1,3 +1,21 @@
+:root {
+  /* 中性灰底 + 一个强调色；数值都往低饱和走，避免"演示页"感 */
+  --cm-bg: #0d0f12;
+  --cm-panel: #121417;
+  --cm-elev: #181b20;
+  --cm-line: #23262c;
+  --cm-line-strong: #2f343b;
+  --cm-text: #e4e6ea;
+  --cm-dim: #a1a7b2;
+  --cm-muted: #6f7681;
+  --cm-accent: #4c8dff;
+  --cm-accent-hi: #6ba0ff;
+  --cm-ok: #3fb950;
+  --cm-warn: #d29922;
+  --cm-danger: #f85149;
+  --cm-font: -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -10,55 +28,82 @@ body,
   /* 应用是固定视口布局，禁止整页滚动——否则弹窗聚焦时浏览器会把页面滚走，看起来像"消失了" */
   overflow: hidden;
   overscroll-behavior: none;
-  background: #0b1220;
-  color: #e2e8f0;
-  font-family: 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+  background: var(--cm-bg);
+  color: var(--cm-text);
+  font-family: var(--cm-font);
   font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(76, 141, 255, 0.26);
 }
 
 button {
   font-family: inherit;
   cursor: pointer;
-  border: 1px solid #334155;
-  background: #1e293b;
-  color: #e2e8f0;
+  border: 1px solid var(--cm-line-strong);
+  background: var(--cm-elev);
+  color: var(--cm-text);
   border-radius: 6px;
-  padding: 5px 10px;
-  font-size: 12px;
+  padding: 5px 9px;
+  font-size: 12.5px;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
-button:hover {
-  background: #273449;
+button:hover:not(:disabled) {
+  background: #20242b;
+  border-color: #3a4048;
+}
+
+button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 button.primary {
-  background: #0284c7;
-  border-color: #0ea5e9;
+  background: var(--cm-accent);
+  border-color: var(--cm-accent);
+  color: #fff;
+  font-weight: 500;
 }
 
-button.primary:hover {
-  background: #0ea5e9;
+button.primary:hover:not(:disabled) {
+  background: var(--cm-accent-hi);
+  border-color: var(--cm-accent-hi);
 }
 
 button.danger {
-  background: #7f1d1d;
-  border-color: #b91c1c;
+  background: #3d1d1d;
+  border-color: #7a3030;
+  color: #f2c6c3;
 }
 
 input,
 select {
-  background: #0f172a;
-  border: 1px solid #334155;
-  color: #e2e8f0;
-  border-radius: 5px;
-  padding: 4px 6px;
-  font-size: 12px;
+  background: #101317;
+  border: 1px solid var(--cm-line);
+  color: var(--cm-text);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12.5px;
   width: 100%;
+  transition: border-color 0.12s ease;
+}
+
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--cm-accent);
+}
+
+input::placeholder {
+  color: #5c636e;
 }
 
 label {
   display: block;
-  color: #94a3b8;
+  color: var(--cm-dim);
   margin: 8px 0 3px;
-  font-size: 11px;
+  font-size: 11.5px;
 }

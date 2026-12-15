@@ -1,0 +1,57 @@
+{
+  "generatedAt": "2026-12-15 23:26:16",
+  "baseline": {
+    "url": "http://127.0.0.1:18000/",
+    "count": 15,
+    "ok": 15,
+    "okRate": 1.0,
+    "p50Ms": 3,
+    "p95Ms": 87,
+    "maxMs": 87,
+    "statuses": {
+      "200": 15
+    }
+  },
+  "injected": {
+    "url": "http://127.0.0.1:18000/",
+    "count": 15,
+    "ok": 15,
+    "okRate": 1.0,
+    "p50Ms": 206,
+    "p95Ms": 222,
+    "maxMs": 222,
+    "statuses": {
+      "200": 15
+    }
+  },
+  "down": {
+    "url": "http://127.0.0.1:18000/",
+    "count": 10,
+    "ok": 0,
+    "okRate": 0.0,
+    "p50Ms": 56,
+    "p95Ms": 222,
+    "maxMs": 222,
+    "statuses": {
+      "502": 10
+    }
+  },
+  "model": {
+    "latency": {
+      "affected": [
+        "app-a",
+        "client"
+      ],
+      "detail": "app-a(DIRECT, 强度1, 2ms)；client(INDIRECT, 强度1, 4ms)",
+      "summary": "3 节点 / 2 连线 / 1 故障：加权模型波及 2 个节点（66.7%），朴素跳数基线 2 个（66.7%），差 +0"
+    },
+    "down": {
+      "affected": [
+        "app-a",
+        "client"
+      ],
+      "detail": "app-a(DIRECT, 强度1, 2ms)；client(INDIRECT, 强度1, 4ms)",
+      "summary": "3 节点 / 2 连线 / 1 故障：加权模型波及 2 个节点（66.7%），朴素跳数基线 2 个（66.7%），差 +0"
+    }
+  }
+}

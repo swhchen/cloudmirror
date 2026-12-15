@@ -144,30 +144,45 @@
     <header class="topbar">
       <div class="brand">云镜推演<span class="sub">故障推演台</span></div>
 
-      <select class="proj" :value="projectId" @change="onSwitchProject">
-        <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
-      </select>
-      <button @click="onCreateProject">+ 新建工程</button>
-      <button @click="onDeleteProject">删除工程</button>
-      <button @click="autoLayout">自动布局</button>
-      <button @click="exportTopology">导出</button>
-      <button @click="triggerImport">导入</button>
-      <input ref="fileRef" type="file" accept="application/json,.json" style="display: none"
-             @change="onImportFile" />
+      <div class="tool-group">
+        <select class="proj" :value="projectId" @change="onSwitchProject">
+          <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+        <button @click="onCreateProject">+ 新建工程</button>
+        <button @click="onDeleteProject">删除工程</button>
+        <button @click="autoLayout">自动布局</button>
+        <button @click="exportTopology">导出</button>
+        <button @click="triggerImport">导入</button>
+        <input ref="fileRef" type="file" accept="application/json,.json" style="display: none"
+               @change="onImportFile" />
+        <span class="tool-sep"></span>
+        <button class="icon-btn" :disabled="!canUndo" :title="canUndo ? '撤销：' + undoLabel : '没有可撤销的操作'"
+                @click="doUndo">↶</button>
+        <button class="icon-btn" :disabled="!canRedo" :title="canRedo ? '重做：' + redoLabel : '没有可重做的操作'"
+                @click="doRedo">↷</button>
+      </div>
 
       <div class="spacer"></div>
 
-      <button @click="zoomBy(0.9)">－</button>
-      <span class="zoom">{{ Math.round(view.scale * 100) }}%</span>
-      <button @click="zoomBy(1.1)">＋</button>
-      <button @click="fitView">适应</button>
+      <div class="tool-group view-group">
+        <button class="icon-btn" title="缩小" @click="zoomBy(0.9)">－</button>
+        <span class="zoom">{{ Math.round(view.scale * 100) }}%</span>
+        <button class="icon-btn" title="放大" @click="zoomBy(1.1)">＋</button>
+        <button @click="fitView">适应</button>
+      </div>
 
-      <button class="primary" :disabled="busy || !projectId" @click="onValidate">▶ 校验可运行性</button>
-      <button :disabled="busy || !projectId" @click="onAnalyze">◎ 推演分析</button>
-      <button :disabled="busy || !projectId" @click="onRecovery">✚ 恢复方案</button>
-      <button :disabled="busy || !projectId" @click="onInsights">⌁ 增强分析</button>
-      <button :disabled="busy || !projectId" @click="onAiDiagnose">✦ AI 诊断</button>
-      <button :disabled="busy || !projectId" @click="onOpenHistory">🕘 历史</button>
+      <div class="tool-group action-group">
+        <button class="primary" :disabled="busy || !projectId" @click="onValidate">▶ 校验可运行性</button>
+        <button :disabled="busy || !projectId" @click="onAnalyze">◎ 推演分析</button>
+        <button :disabled="busy || !projectId" @click="onRecovery">✚ 恢复方案</button>
+        <button :disabled="busy || !projectId" @click="onInsights">⌁ 增强分析</button>
+        <button :disabled="busy || !projectId" @click="onAiDiagnose">✦ AI 诊断</button>
+        <button :disabled="busy || !projectId" @click="onOpenHistory">🕘 历史</button>
+        <button :disabled="busy" title="调整 13 条校验规则的开关、权重与阈值" @click="rulePanelOpen = true">⚙ 规则</button>
+        <span class="tool-sep"></span>
+        <button :disabled="busy || !projectId" title="生成可打印的分析报告（Ctrl+P 存 PDF）" @click="openReport">⤓ 报告</button>
+        <button :disabled="busy || !projectId" title="导出全节点故障的对比实验矩阵 CSV" @click="downloadExperimentCsv">⤓ 实验</button>
+      </div>
     </header>
 
     <div class="main">
@@ -210,14 +225,14 @@
           <defs>
             <!-- 点阵网格，比线条更干净 -->
             <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="1.2" cy="1.2" r="1.2" fill="#1e293b" />
+              <circle cx="1.2" cy="1.2" r="1.2" fill="#22262c" />
             </pattern>
 
             <!-- 按类型生成节点渐变底 -->
             <linearGradient v-for="k in NODE_KINDS" :id="'grad-' + k.kind"
                             x1="0" y1="0" x2="0" y2="1" :key="'grad-' + k.kind">
-              <stop offset="0%" :stop-color="k.color" stop-opacity="0.24" />
-              <stop offset="100%" :stop-color="k.color" stop-opacity="0.05" />
+              <stop offset="0%" :stop-color="k.color" stop-opacity="0.09" />
+              <stop offset="100%" :stop-color="k.color" stop-opacity="0.02" />
             </linearGradient>
 
             <filter id="node-shadow" x="-20%" y="-20%" width="140%" height="140%">
@@ -287,6 +302,10 @@
                 :class="{ 'node-fault': faultSourceIds.has(n.id), 'node-selected': selectedNode && selectedNode.id === n.id }"
               />
 
+              <!-- 类型色条：同类节点一眼能扫出来 -->
+              <rect x="0.8" y="18" width="2" :height="NODE_H - 36" rx="1"
+                    :fill="kindMeta(n.nodeKind).color" opacity="0.7" pointer-events="none" />
+
               <!-- 图标块 -->
               <rect x="9" y="10" width="24" height="24" rx="7"
                     :fill="kindMeta(n.nodeKind).color" opacity="0.22" />
@@ -345,7 +364,7 @@
           </g>
         </svg>
 
-        <div v-if="!nodes.length" class="empty">左侧点一个节点类型开始装配</div>
+        <EmptyCanvas v-if="!nodes.length" @import="triggerImport" @add-host="addNode('host')" />
         <div class="legend">
           <span v-for="k in NODE_KINDS" :key="k.kind">
             <i :style="{ background: k.color }"></i>{{ k.label.split(' ')[0] }}
@@ -367,8 +386,10 @@
           <button @click="contextMenu = null">取消</button>
         </div>
 
-        <div v-if="toast" class="toast">{{ toast }}</div>
+        <ToastHost :items="toasts" @dismiss="toaster.dismiss" />
       </div>
+
+      <RulePanel v-if="rulePanelOpen" @close="rulePanelOpen = false" @changed="onRuleChanged" />
 
       <!-- 右：属性面板 -->
       <aside class="inspector" :class="{ collapsed: !rightOpen }">
@@ -437,8 +458,50 @@
           <label>连线类型</label>
           <div>{{ edgeMeta(selectedEdge.edgeKind).label }}</div>
           <label>端点</label>
-          <div>{{ nodeName(selectedEdge.sourceNodeId) }} → {{ nodeName(selectedEdge.targetNodeId) }}</div>
-          <div class="row" style="margin-top: 10px">
+          <div class="edge-ends">
+            {{ nodeName(selectedEdge.sourceNodeId) }} → {{ nodeName(selectedEdge.targetNodeId) }}
+          </div>
+
+          <div class="edge-params">
+            <div class="ep-title">
+              链路参数
+              <span class="ep-tip">推演会用到：重试放大、超时等待、熔断截断、降级吸收</span>
+            </div>
+
+            <div class="ep-grid">
+              <label>延迟 ms</label>
+              <input type="number" min="0" step="1" v-model.number="edgeDraft.latencyMs" />
+
+              <label>权重</label>
+              <input type="number" min="0" max="99.99" step="0.1" v-model.number="edgeDraft.weight" />
+
+              <label>重试次数</label>
+              <input type="number" min="0" max="10" step="1" v-model.number="edgeDraft.retryCount" />
+
+              <label>调用超时 ms</label>
+              <input type="number" min="0" step="100" v-model.number="edgeDraft.timeoutMs" />
+            </div>
+
+            <label class="ep-check">
+              <input type="checkbox" v-model="edgeDraft.circuitOpen" />
+              熔断已打开（故障不再沿这条链路传播）
+            </label>
+            <label class="ep-check">
+              <input type="checkbox" v-model="edgeDraft.degradable" />
+              可降级（有兜底，传播强度打折）
+            </label>
+
+            <div class="ep-hint" v-if="edgeWarning">{{ edgeWarning }}</div>
+
+            <div class="row" style="margin-top: 10px">
+              <button class="primary" :disabled="busy || !edgeDirty" @click="onSaveEdgeParams">
+                {{ edgeDirty ? '保存参数' : '参数未改动' }}
+              </button>
+              <button @click="resetEdgeDraft" :disabled="!edgeDirty">还原</button>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top: 8px">
             <button class="danger" @click="onDeleteEdge">删除连线</button>
           </div>
         </template>
@@ -544,10 +607,35 @@
         </div>
         <!-- AI 诊断 -->
         <div v-if="dockTab === 'ai'">
+          <div class="insight-row">
+            <b>AI 服务</b>
+            <span v-if="!aiStatus" class="meta">检测中…</span>
+            <template v-else>
+              <span :class="['chip', aiStatus.reachable ? 'ok' : 'warn']">
+                {{ aiStatus.reachable ? '在线' : '离线' }}
+              </span>
+              <span class="meta" v-if="aiStatus.llm === 'configured'">
+                模型诊断：{{ aiStatus.model }}
+              </span>
+              <span class="meta" v-else>
+                规则诊断（未配置模型 Key，结论来自本地规则，不是大模型）
+              </span>
+            </template>
+          </div>
           <div class="insight-row" v-if="aiResult">
             <b>来源</b>
             <span class="chip">{{ sourceLabel(aiResult.source) }}</span>
             <span class="meta">{{ aiResult.online ? '已连接 AI 服务' : '未连接 AI 服务，使用本地规则' }}</span>
+          </div>
+          <div class="insight-row" v-if="aiResult && (aiResult.model || aiResult.latencyMs)">
+            <b>执行信息</b>
+            <span class="chip" v-if="aiResult.model">{{ aiResult.model }}</span>
+            <span class="meta">耗时 {{ aiResult.latencyMs }} ms</span>
+            <span class="meta" v-if="aiResult.analysisId">关联推演 #{{ aiResult.analysisId }}</span>
+          </div>
+          <div class="insight-row" v-if="aiResult && aiResult.degradedReason">
+            <b>降级原因</b>
+            <span class="meta">{{ aiResult.degradedReason }}</span>
           </div>
           <pre v-if="aiResult" class="ai-text">{{ aiResult.content }}</pre>
           <div v-else class="hint">
@@ -586,6 +674,42 @@
               <b>恢复序列</b>
               <span class="hint">{{ insights.sequence.summary }}</span>
             </div>
+
+            <!-- Pareto 前沿：三个维度互不支配，用散点把权衡关系画出来 -->
+            <div class="insight-row" v-if="paretoList.length">
+              <b>Pareto 前沿</b>
+              <span class="chip">{{ paretoList.length }} 个方案互不支配</span>
+              <span class="meta">耗时 / 成本 / 风险三维，没有任何方案能全面压过另一个</span>
+            </div>
+            <div class="pareto-box" v-if="paretoList.length">
+              <svg :viewBox="`0 0 ${PARETO_W} ${PARETO_H}`" class="pareto-svg"
+                   role="img" aria-label="恢复方案权衡图">
+                <line :x1="PARETO_PAD" :y1="PARETO_H - PARETO_PAD"
+                      :x2="PARETO_W - 6" :y2="PARETO_H - PARETO_PAD" class="axis" />
+                <line :x1="PARETO_PAD" y1="4" :x2="PARETO_PAD" :y2="PARETO_H - PARETO_PAD" class="axis" />
+                <text :x="PARETO_W - 6" :y="PARETO_H - 8" class="axis-label" text-anchor="end">耗时 →</text>
+                <text :x="PARETO_PAD + 2" y="12" class="axis-label">↑ 风险</text>
+                <g v-for="p in paretoPoints" :key="p.key">
+                  <circle :cx="p.x" :cy="p.y" :r="p.r" :class="['dot', { best: p.best }]" />
+                  <text v-if="p.best" :x="p.x" :y="p.labelY" text-anchor="middle" class="dot-label">推荐</text>
+                  <title>{{ p.label }}</title>
+                </g>
+              </svg>
+              <div class="pareto-legend">气泡大小 = 成本；实心蓝点 = 推荐方案</div>
+              <table class="pareto-table">
+                <thead>
+                  <tr><th>方案</th><th>耗时</th><th>成本</th><th>风险</th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(p, i) in paretoList" :key="i" :class="{ best: isBestPlan(p) }">
+                    <td :title="p.description">{{ p.description }}</td>
+                    <td>{{ p.totalSeconds }}s</td>
+                    <td>{{ p.totalCostUnits }}</td>
+                    <td>{{ p.totalRiskUnits }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
             <div class="insight-row" v-if="insights.cascade">
               <b>级联风险</b>
               <span class="chip">{{ insights.cascade.events.length }} 个节点被拖垮</span>
@@ -599,9 +723,15 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import * as api from '../api'
 import { EDGE_KINDS, KIND_ICON, NODE_KINDS, SEVERITY_COLOR, edgeMeta, kindMeta } from '../constants/topology'
+import ToastHost from '../components/ToastHost.vue'
+import EmptyCanvas from '../components/EmptyCanvas.vue'
+import RulePanel from '../components/RulePanel.vue'
+import { useToast } from '../composables/useToast'
+import { useUndoRedo } from '../composables/useUndoRedo'
+import { hexA, sourceLabel } from '../utils/format'
 
 const NODE_W = 180
 const NODE_H = 76
@@ -668,7 +798,50 @@ const validation = ref(null)
 const analysis = ref(null)
 const recovery = ref(null)
 const insights = ref(null)
+
+// ---------- Pareto 前沿可视化（耗时 × 风险 散点，气泡大小 = 成本） ----------
+const PARETO_W = 340
+const PARETO_H = 150
+const PARETO_PAD = 34
+
+const paretoList = computed(() => {
+  const seq = insights.value && insights.value.sequence
+  return (seq && seq.pareto) || []
+})
+
+function isBestPlan(plan) {
+  const best = insights.value && insights.value.sequence && insights.value.sequence.best
+  return !!best && best.description === plan.description
+}
+
+const paretoPoints = computed(() => {
+  const list = paretoList.value
+  if (!list.length) return []
+  const maxSeconds = Math.max(...list.map((p) => p.totalSeconds || 0), 1)
+  const maxRisk = Math.max(...list.map((p) => p.totalRiskUnits || 0), 1)
+  const maxCost = Math.max(...list.map((p) => p.totalCostUnits || 0), 1)
+  const plotW = PARETO_W - PARETO_PAD - 12
+  const plotH = PARETO_H - PARETO_PAD - 22
+  return list.map((p, i) => {
+    const y = PARETO_H - PARETO_PAD - ((p.totalRiskUnits || 0) / maxRisk) * plotH
+    const r = 5 + 7 * ((p.totalCostUnits || 0) / maxCost)
+    return {
+      key: (p.description || 'plan') + '-' + i,
+      x: PARETO_PAD + ((p.totalSeconds || 0) / maxSeconds) * plotW,
+      y,
+      r,
+      // 标签放气泡正上方：贴右边会被 viewBox 裁掉，压左又盖住气泡
+      labelY: Math.max(12, y - r - 5),
+      best: isBestPlan(p),
+      label: `${p.description}｜耗时 ${p.totalSeconds}s，成本 ${p.totalCostUnits}，风险 ${p.totalRiskUnits}`
+    }
+  })
+})
 const aiResult = ref(null)
+// AI 服务状态：在线与否、有没有接真实模型；用来提示「规则诊断」而不是模型结论
+const aiStatus = ref(null)
+// 规则阈值面板
+const rulePanelOpen = ref(false)
 const dockTab = ref('insights')
 
 // 历史抽屉
@@ -683,8 +856,13 @@ const recoveryPlans = ref([])
 const recoveryDetail = ref(null)
 
 const busy = ref(false)
-const toast = ref('')
-let toastTimer = null
+const toaster = useToast()
+const toasts = toaster.items
+const history = useUndoRedo(30)
+const canUndo = history.canUndo
+const canRedo = history.canRedo
+const undoLabel = history.undoLabel
+const redoLabel = history.redoLabel
 let drag = null
 let pan = null
 let viewTimer = null
@@ -698,6 +876,85 @@ const selectedEdge = computed(() => {
   if (!selection.value || selection.value.type !== 'edge') return null
   return edges.value.find((e) => e.id === selection.value.id) || null
 })
+
+// ---------- 连线参数编辑 ----------
+// 草稿与选中边解耦：输入过程中不直接改 edges（否则画布会跟着抖），点保存才提交
+
+const edgeDraft = reactive({ latencyMs: 0, weight: 1, retryCount: 0, timeoutMs: 0, circuitOpen: false, degradable: false })
+
+function draftFromEdge(edge) {
+  return {
+    latencyMs: edge.latencyMs ?? 0,
+    weight: Number(edge.weight ?? 1),
+    retryCount: edge.retryCount ?? 0,
+    timeoutMs: edge.timeoutMs ?? 0,
+    circuitOpen: !!edge.circuitOpen,
+    degradable: !!edge.degradable
+  }
+}
+
+function fillEdgeDraft(edge) {
+  const d = edge ? draftFromEdge(edge) : { latencyMs: 0, weight: 1, retryCount: 0, timeoutMs: 0, circuitOpen: false, degradable: false }
+  Object.assign(edgeDraft, d)
+}
+
+const edgeDirty = computed(() => {
+  const edge = selectedEdge.value
+  if (!edge) return false
+  const saved = draftFromEdge(edge)
+  return ['latencyMs', 'weight', 'retryCount', 'timeoutMs', 'circuitOpen', 'degradable']
+    .some((k) => edgeDraft[k] !== saved[k])
+})
+
+/** 输入过程中的即时提示：让人看到「改这个数会发生什么」 */
+const edgeWarning = computed(() => {
+  const tips = []
+  if (edgeDraft.retryCount >= 3) {
+    tips.push(`重试 ${edgeDraft.retryCount} 次：故障时下游压力放大到约 ${edgeDraft.retryCount + 1} 倍，会触发 R13 告警`)
+  }
+  if (edgeDraft.timeoutMs > 0) {
+    const total = edgeDraft.timeoutMs * ((edgeDraft.retryCount || 0) + 1)
+    tips.push(`单次失败最坏等 ${(total / 1000).toFixed(1)} 秒（超时 × 尝试次数）`)
+  }
+  if (edgeDraft.circuitOpen) {
+    tips.push('已熔断：这条链路不会再把故障传下去')
+  }
+  return tips.join('；')
+})
+
+function resetEdgeDraft() {
+  fillEdgeDraft(selectedEdge.value)
+}
+
+async function onSaveEdgeParams() {
+  const edge = selectedEdge.value
+  if (!edge) return
+  const before = edgePayload(edge)
+  const after = {
+    ...before,
+    latencyMs: Number(edgeDraft.latencyMs) || 0,
+    weight: Number(edgeDraft.weight) || 0,
+    retryCount: Number(edgeDraft.retryCount) || 0,
+    timeoutMs: Number(edgeDraft.timeoutMs) || 0,
+    circuitOpen: !!edgeDraft.circuitOpen,
+    degradable: !!edgeDraft.degradable
+  }
+  busy.value = true
+  try {
+    await api.updateEdge(projectId.value, edge.id, after)
+    edges.value = (await api.listEdges(projectId.value)).data
+    fillEdgeDraft(selectedEdge.value)
+    recordEdgeUpdate(edge.id, before, after)
+    notify('链路参数已保存，重新校验/推演即可看到效果', 'success')
+  } catch (e) {
+    notifyError(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+// 选中连线变化时把真实参数灌进草稿（含初次加载）
+watch(selectedEdge, (edge) => fillEdgeDraft(edge), { immediate: true })
 
 const modelsForKind = computed(() =>
   models.value.filter((m) => m.kind === (selectedNode.value ? selectedNode.value.nodeKind : ''))
@@ -875,14 +1132,6 @@ function nodeFill(n) {
   return `url(#grad-${n.nodeKind})`
 }
 
-function hexA(hex, alpha) {
-  const c = hex.replace('#', '')
-  const r = parseInt(c.substring(0, 2), 16)
-  const g = parseInt(c.substring(2, 4), 16)
-  const b = parseInt(c.substring(4, 6), 16)
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
 function nodeName(id) {
   const n = nodes.value.find((x) => x.id === id)
   return n ? n.name : '#' + id
@@ -913,10 +1162,212 @@ function ringColor(node) {
   return null
 }
 
-function notify(message) {
-  toast.value = message
-  clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => (toast.value = ''), 2600)
+/**
+ * 统一提示：type = info / success / warn / error
+ * 错误会停留更久，方便把 traceId 抄下来去日志里搜。
+ */
+function notify(message, type = 'info') {
+  if (!message) return
+  if (type === 'error') {
+    toaster.error(message)
+  } else if (type === 'success') {
+    toaster.success(message)
+  } else if (type === 'warn') {
+    toaster.warn(message)
+  } else {
+    toaster.info(message)
+  }
+}
+
+function notifyError(error) {
+  const message = error && error.message ? error.message : String(error)
+  notify(message, 'error')
+}
+
+// ---------- 撤销 / 重做 ----------
+// 思路：每个变更动作在成功后 push 一对「逆操作」，撤销 = 反过来再调一次接口。
+// 好处是粒度小、不覆盖服务端数据；代价是「删节点」无法自动恢复原有连线（会在提示里说明）。
+
+function nodePayload(n) {
+  return {
+    name: n.name,
+    nodeKind: n.nodeKind,
+    modelId: n.modelId ?? null,
+    cpuCores: n.cpuCores,
+    cpuRequest: n.cpuRequest,
+    memTotalMb: n.memTotalMb,
+    memRequestMb: n.memRequestMb,
+    diskGb: n.diskGb,
+    replicas: n.replicas,
+    ip: n.ip,
+    runtime: n.runtime,
+    status: n.status,
+    posX: n.posX,
+    posY: n.posY,
+    description: n.description,
+    ports: (n.ports || []).map((p) => ({
+      port: p.port,
+      protocol: p.protocol,
+      scope: p.scope,
+      hostPort: p.hostPort,
+      purpose: p.purpose
+    }))
+  }
+}
+
+function edgePayload(e) {
+  return {
+    edgeKind: e.edgeKind,
+    sourceNodeId: e.sourceNodeId,
+    targetNodeId: e.targetNodeId,
+    sourcePortId: e.sourcePortId || 0,
+    targetPortId: e.targetPortId || 0,
+    bandwidthMbps: e.bandwidthMbps,
+    latencyMs: e.latencyMs,
+    strong: e.strong,
+    weight: e.weight,
+    retryCount: e.retryCount ?? 0,
+    timeoutMs: e.timeoutMs ?? 0,
+    circuitOpen: !!e.circuitOpen,
+    degradable: !!e.degradable,
+    description: e.description
+  }
+}
+
+async function refreshTopology() {
+  if (!projectId.value) return
+  const [nodeRes, edgeRes] = await Promise.all([
+    api.listNodes(projectId.value),
+    api.listEdges(projectId.value)
+  ])
+  nodes.value = nodeRes.data
+  edges.value = edgeRes.data
+}
+
+function recordNodeCreate(payload, created) {
+  const holder = { id: created.id }
+  history.push({
+    label: '新建节点 ' + payload.name,
+    undo: async () => {
+      await api.deleteNode(projectId.value, holder.id)
+      await refreshTopology()
+    },
+    redo: async () => {
+      const res = await api.createNode(projectId.value, payload)
+      holder.id = res.data.id
+      await refreshTopology()
+    }
+  })
+}
+
+function recordNodeDelete(node) {
+  const payload = nodePayload(node)
+  const holder = { id: node.id }
+  history.push({
+    label: '删除节点 ' + node.name,
+    undo: async () => {
+      const res = await api.createNode(projectId.value, payload)
+      holder.id = res.data.id
+      await refreshTopology()
+      notify('已恢复节点「' + node.name + '」，原有连线需要重新连接', 'warn')
+    },
+    redo: async () => {
+      await api.deleteNode(projectId.value, holder.id)
+      await refreshTopology()
+    }
+  })
+}
+
+function recordEdgeCreate(payload, created) {
+  const holder = { id: created.id }
+  history.push({
+    label: '新建连线',
+    undo: async () => {
+      await api.deleteEdge(projectId.value, holder.id)
+      await refreshTopology()
+    },
+    redo: async () => {
+      const res = await api.createEdge(projectId.value, payload)
+      holder.id = res.data.id
+      await refreshTopology()
+    }
+  })
+}
+
+function recordEdgeDelete(edge) {
+  const payload = edgePayload(edge)
+  const holder = { id: edge.id }
+  history.push({
+    label: '删除连线',
+    undo: async () => {
+      const res = await api.createEdge(projectId.value, payload)
+      holder.id = res.data.id
+      await refreshTopology()
+    },
+    redo: async () => {
+      await api.deleteEdge(projectId.value, holder.id)
+      await refreshTopology()
+    }
+  })
+}
+
+function recordEdgeUpdate(edgeId, before, after) {
+  history.push({
+    label: '修改链路参数',
+    undo: async () => {
+      await api.updateEdge(projectId.value, edgeId, before)
+      edges.value = (await api.listEdges(projectId.value)).data
+      fillEdgeDraft(selectedEdge.value)
+    },
+    redo: async () => {
+      await api.updateEdge(projectId.value, edgeId, after)
+      edges.value = (await api.listEdges(projectId.value)).data
+      fillEdgeDraft(selectedEdge.value)
+    }
+  })
+}
+
+function recordNodeMove(node, from, to) {
+  if (from.x === to.x && from.y === to.y) return
+  history.push({
+    label: '移动节点 ' + node.name,
+    undo: async () => {
+      await api.savePositions(projectId.value, [{ id: node.id, x: from.x, y: from.y }])
+      node.posX = from.x
+      node.posY = from.y
+    },
+    redo: async () => {
+      await api.savePositions(projectId.value, [{ id: node.id, x: to.x, y: to.y }])
+      node.posX = to.x
+      node.posY = to.y
+    }
+  })
+}
+
+async function doUndo() {
+  if (!canUndo.value) {
+    notify('没有可撤销的操作', 'warn')
+    return
+  }
+  try {
+    const label = await history.undo()
+    notify('已撤销：' + label, 'success')
+  } catch (e) {
+    notifyError(e)
+  }
+}
+
+async function doRedo() {
+  if (!canRedo.value) {
+    notify('没有可重做的操作', 'warn')
+    return
+  }
+  try {
+    const label = await history.redo()
+    notify('已重做：' + label, 'success')
+  } catch (e) {
+    notifyError(e)
+  }
 }
 
 // ---------- 加载 ----------
@@ -1045,7 +1496,7 @@ async function autoLayout() {
     fitView()
     notify('已自动布局')
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1058,6 +1509,18 @@ function portNumberOf(portId) {
     if (p) return p.port
   }
   return null
+}
+
+/** 一键分析报告：后端生成自包含 HTML，浏览器里 Ctrl+P 即可存 PDF */
+function openReport() {
+  if (!projectId.value) return
+  window.open(`/api/projects/${projectId.value}/report`, '_blank')
+}
+
+/** 批量实验矩阵：每个节点单独注入故障，导出加权模型 vs 朴素跳数的对比 CSV */
+function downloadExperimentCsv() {
+  if (!projectId.value) return
+  window.location.href = `/api/projects/${projectId.value}/experiments/csv`
 }
 
 function exportTopology() {
@@ -1096,7 +1559,16 @@ function exportTopology() {
       sourceName: nameOf(e.sourceNodeId),
       targetName: nameOf(e.targetNodeId),
       sourcePort: portNumberOf(e.sourcePortId),
-      targetPort: portNumberOf(e.targetPortId)
+      targetPort: portNumberOf(e.targetPortId),
+      // 链路参数一起导出，否则导入后推演结果会和导出时不一致
+      bandwidthMbps: e.bandwidthMbps ?? null,
+      latencyMs: e.latencyMs ?? null,
+      strong: e.strong !== false,
+      weight: e.weight ?? 1,
+      retryCount: e.retryCount ?? 0,
+      timeoutMs: e.timeoutMs ?? 0,
+      circuitOpen: !!e.circuitOpen,
+      degradable: !!e.degradable
     })),
     groups: groups.value.map((g) => ({
       name: g.name,
@@ -1171,7 +1643,16 @@ async function onImportFile(event) {
           sourceNodeId: sid,
           targetNodeId: tid,
           sourcePortId: e.sourcePort ? (portIdByKey.get(e.sourceName + ':' + e.sourcePort) || 0) : 0,
-          targetPortId: e.targetPort ? (portIdByKey.get(e.targetName + ':' + e.targetPort) || 0) : 0
+          targetPortId: e.targetPort ? (portIdByKey.get(e.targetName + ':' + e.targetPort) || 0) : 0,
+          // 链路参数必须一起带过来，否则导出的拓扑再导入会丢延迟/权重/重试/超时/熔断/降级
+          bandwidthMbps: e.bandwidthMbps ?? null,
+          latencyMs: e.latencyMs ?? null,
+          strong: e.strong !== false,
+          weight: e.weight ?? 1,
+          retryCount: e.retryCount ?? 0,
+          timeoutMs: e.timeoutMs ?? 0,
+          circuitOpen: !!e.circuitOpen,
+          degradable: !!e.degradable
         })
         edgeCount++
       } catch {
@@ -1221,7 +1702,7 @@ async function createProjectWithName(name) {
     await loadData()
     notify('工程已创建')
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1300,7 +1781,7 @@ async function createNodeAndConnect(name) {
     notify('已新建节点并连线')
   } catch (e) {
     pending.value = null
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1394,11 +1875,14 @@ async function onDragUp() {
   window.removeEventListener('pointerup', onDragUp)
   if (drag) {
     const node = drag.node
+    const from = { x: drag.nx, y: drag.ny }
+    const to = { x: node.posX, y: node.posY }
     drag = null
     try {
       await api.savePositions(projectId.value, [{ id: node.id, x: node.posX, y: node.posY }])
+      recordNodeMove(node, from, to)
     } catch (e) {
-      notify(e.message)
+      notifyError(e)
     }
   }
 }
@@ -1513,6 +1997,22 @@ function menuAddPort() {
 function onKeyDown(event) {
   const tag = (event.target && event.target.tagName) || ''
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
+  const mod = event.ctrlKey || event.metaKey
+  // Ctrl/Cmd + Z 撤销，Ctrl/Cmd + Shift + Z 或 Ctrl + Y 重做
+  if (mod && event.key.toLowerCase() === 'z') {
+    event.preventDefault()
+    if (event.shiftKey) {
+      doRedo()
+    } else {
+      doUndo()
+    }
+    return
+  }
+  if (mod && event.key.toLowerCase() === 'y') {
+    event.preventDefault()
+    doRedo()
+    return
+  }
   if (event.key === 'Delete' || event.key === 'Backspace') {
     if (selectedNode.value) {
       event.preventDefault()
@@ -1546,18 +2046,20 @@ async function createEdgeBetween(from, to) {
     notify('「' + meta.label + '」是接口级连线，必须连到具体端口（请拖到端口圆点上）')
     return
   }
+  const payload = {
+    edgeKind: connectKind.value,
+    sourceNodeId: from.nodeId,
+    targetNodeId: to.nodeId,
+    sourcePortId: from.portId || 0,
+    targetPortId: to.portId || 0
+  }
   try {
-    await api.createEdge(projectId.value, {
-      edgeKind: connectKind.value,
-      sourceNodeId: from.nodeId,
-      targetNodeId: to.nodeId,
-      sourcePortId: from.portId || 0,
-      targetPortId: to.portId || 0
-    })
+    const created = await api.createEdge(projectId.value, payload)
     edges.value = (await api.listEdges(projectId.value)).data
+    recordEdgeCreate(payload, created.data)
     notify('连线已创建')
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1603,20 +2105,22 @@ async function addNode(kind) {
     ingress: { cpuRequest: 0.5, memRequestMb: 512 },
     external: {}
   }
+  const payload = {
+    name: kindMeta(kind).label.split(' ')[0] + '-' + count,
+    nodeKind: kind,
+    posX: Math.round(x / 8) * 8,
+    posY: Math.round(y / 8) * 8,
+    ...defaults[kind],
+    ports: kind === 'host' || kind === 'vm' || kind === 'external' || kind === 'object_storage'
+      ? []
+      : [{ port: 8080 + count, protocol: 'tcp', scope: 'internal' }]
+  }
   try {
-    await api.createNode(projectId.value, {
-      name: kindMeta(kind).label.split(' ')[0] + '-' + count,
-      nodeKind: kind,
-      posX: Math.round(x / 8) * 8,
-      posY: Math.round(y / 8) * 8,
-      ...defaults[kind],
-      ports: kind === 'host' || kind === 'vm' || kind === 'external' || kind === 'object_storage'
-        ? []
-        : [{ port: 8080 + count, protocol: 'tcp', scope: 'internal' }]
-    })
+    const created = await api.createNode(projectId.value, payload)
     nodes.value = (await api.listNodes(projectId.value)).data
+    recordNodeCreate(payload, created.data)
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1674,7 +2178,7 @@ async function onSaveNode() {
     nodes.value = (await api.listNodes(projectId.value)).data
     notify('已保存')
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1722,7 +2226,7 @@ async function addPortWithValue(port, purpose) {
     selection.value = { type: 'node', id: n.id }
     notify('端口已添加')
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1733,13 +2237,15 @@ async function onDeleteNode() {
     return
   }
   // 不用 window.confirm：浏览器拦截弹窗时会直接返回 false，表现为"删不掉"
+  const snapshot = JSON.parse(JSON.stringify(n))
   try {
     await api.deleteNode(projectId.value, n.id)
     selection.value = null
     await loadData()
+    recordNodeDelete(snapshot)
     notify('节点已删除')
   } catch (e) {
-    notify('删除失败：' + e.message)
+    notifyError('删除失败：' + e.message)
   }
 }
 
@@ -1753,10 +2259,12 @@ async function onDeleteEdge() {
     return
   }
   deletingEdge = true
+  const snapshot = JSON.parse(JSON.stringify(edge))
   try {
     await api.deleteEdge(projectId.value, edge.id)
     edges.value = (await api.listEdges(projectId.value)).data
     selection.value = null
+    recordEdgeDelete(snapshot)
     notify('连线已删除')
   } catch (err) {
     const msg = err.message || ''
@@ -1784,7 +2292,7 @@ async function onValidate() {
     analysis.value = null
     dockTab.value = 'problems'
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   } finally {
     busy.value = false
   }
@@ -1804,7 +2312,7 @@ async function onInjectFault() {
     dockTab.value = 'faults'
     notify('故障已注入，可点「推演分析」')
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1814,7 +2322,7 @@ async function onRecoverFault(fault) {
     faults.value = (await api.listFaults(projectId.value)).data
     notify('故障已恢复')
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1826,7 +2334,7 @@ async function onAnalyze() {
     analysis.value = res.data.result
     dockTab.value = 'analysis'
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   } finally {
     busy.value = false
   }
@@ -1840,7 +2348,7 @@ async function onRecovery() {
     recovery.value = res.data.result
     dockTab.value = 'recovery'
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   } finally {
     busy.value = false
   }
@@ -1854,7 +2362,7 @@ async function onInsights() {
     insights.value = res.data
     dockTab.value = 'insights'
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   } finally {
     busy.value = false
   }
@@ -1870,19 +2378,27 @@ async function onAiDiagnose() {
     aiResult.value = res.data
     dockTab.value = 'ai'
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   } finally {
     busy.value = false
   }
 }
 
-function sourceLabel(source) {
-  const map = {
-    llm: '大模型',
-    fallback: 'AI 服务规则降级',
-    'local-fallback': '本地规则（AI 未连接）'
+// sourceLabel 来自 utils/format.js（大模型 / 规则降级 / 本地规则）
+
+/** 探测 AI 服务：在线 + 是否接了真实模型；失败不打扰用户，只把状态置为离线 */
+async function loadAiStatus() {
+  try {
+    const res = await api.aiHealth()
+    aiStatus.value = res.data
+  } catch {
+    aiStatus.value = { reachable: false, llm: 'unknown', model: null }
   }
-  return map[source] || source
+}
+
+/** 规则改动后提示，并提示重新校验 */
+function onRuleChanged(rule) {
+  toaster.info(`${rule.code} 已更新，重新校验后按新阈值计分`)
 }
 
 // ---------- 历史推演 ----------
@@ -1905,7 +2421,7 @@ async function loadHistory() {
       await loadHistoryDetail(historyItems.value[0].id)
     }
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1914,7 +2430,7 @@ async function loadHistoryDetail(id) {
     const res = await api.getAnalysis(projectId.value, id)
     historyDetail.value = res.data
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1932,7 +2448,7 @@ async function loadRecoveryPlans() {
     recoveryPlans.value = res.data || []
     recoveryDetail.value = recoveryPlans.value.length ? recoveryPlans.value[0] : null
   } catch (e) {
-    notify(e.message)
+    notifyError(e)
   }
 }
 
@@ -1940,12 +2456,16 @@ async function loadRecoveryPlans() {
 
 onMounted(async () => {
   window.addEventListener('keydown', onKeyDown)
+  loadAiStatus()
   try {
     await loadProjects()
     const params = new URLSearchParams(window.location.search)
     const wanted = params.get('project')
     if (wanted && projects.value.some((p) => String(p.id) === wanted)) {
       projectId.value = Number(wanted)
+      await loadData()
+    } else {
+      // 未指定工程时默认打开第一个，避免带着数据却停在空画布
       await loadData()
     }
     if (params.get('panel') === 'history') {
@@ -2608,6 +3128,154 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 
+/* 连线参数面板 */
+.edge-ends {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-bottom: 4px;
+}
+
+.edge-params {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.ep-title {
+  font-size: 12px;
+  color: #e2e8f0;
+  margin-bottom: 8px;
+}
+
+.ep-tip {
+  display: block;
+  font-size: 10.5px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.ep-grid {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.ep-grid label {
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.ep-grid input {
+  width: 100%;
+  padding: 4px 6px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #0b1220;
+  color: #e2e8f0;
+}
+
+.ep-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.ep-hint {
+  margin-top: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #fbbf24;
+  background: rgba(120, 53, 15, 0.28);
+  border-left: 2px solid #f59e0b;
+  border-radius: 4px;
+}
+
+/* Pareto 前沿：权衡图 + 明细表 */
+.pareto-box {
+  padding: 6px 0 2px;
+}
+
+.pareto-svg {
+  width: 100%;
+  max-width: 360px;
+  height: 150px;
+  display: block;
+}
+
+.pareto-svg .axis {
+  stroke: #334155;
+  stroke-width: 1;
+}
+
+.pareto-svg .axis-label {
+  fill: #64748b;
+  font-size: 9px;
+}
+
+.pareto-svg .dot {
+  fill: rgba(56, 189, 248, 0.45);
+  stroke: #38bdf8;
+  stroke-width: 1;
+}
+
+.pareto-svg .dot.best {
+  fill: rgba(56, 189, 248, 0.95);
+  stroke: #e0f2fe;
+  stroke-width: 2;
+}
+
+.pareto-svg .dot-label {
+  fill: #e0f2fe;
+  font-size: 9px;
+}
+
+.pareto-legend {
+  font-size: 10.5px;
+  color: #64748b;
+  margin: 2px 0 6px;
+}
+
+.pareto-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.pareto-table th,
+.pareto-table td {
+  padding: 4px 6px;
+  text-align: left;
+  border-bottom: 1px dashed #1e293b;
+  color: #cbd5e1;
+}
+
+.pareto-table th {
+  color: #64748b;
+  font-weight: 500;
+  font-size: 10.5px;
+}
+
+.pareto-table tr.best td {
+  color: #7dd3fc;
+  background: rgba(14, 116, 144, 0.16);
+}
+
+.pareto-table td:first-child {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chip {
   background: #1e293b;
   border: 1px solid #334155;
@@ -2619,6 +3287,16 @@ onBeforeUnmount(() => {
 
 .chip:hover {
   border-color: #38bdf8;
+}
+
+.chip.ok {
+  color: #4ade80;
+  border-color: #2f6b45;
+}
+
+.chip.warn {
+  color: #fbbf24;
+  border-color: #6b5320;
 }
 
 .meta {
@@ -2888,5 +3566,359 @@ onBeforeUnmount(() => {
 
 .node-meta {
   font-size: 10px;
+}
+
+/* ---------- 视觉 v3：中性灰底 + 单一强调色，去掉发光/毛玻璃/渐变 ---------- */
+
+.app {
+  font-family: var(--cm-font);
+  background: var(--cm-bg);
+  color: var(--cm-text);
+}
+
+/* 顶栏：分组靠留白和分隔线，不用彩色胶囊 */
+.topbar {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 9px 16px;
+  background: var(--cm-panel);
+  border-bottom: 1px solid var(--cm-line);
+  box-shadow: none;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--cm-text);
+  white-space: nowrap;
+}
+
+.brand::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--cm-accent);
+  text-shadow: none;
+  margin: 0;
+}
+
+.brand .sub {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--cm-muted);
+  letter-spacing: 0;
+  padding-left: 9px;
+  border-left: 1px solid var(--cm-line);
+  white-space: nowrap;
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
+.tool-group button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  background: transparent;
+  border-color: transparent;
+  color: var(--cm-dim);
+}
+
+.tool-group button:hover:not(:disabled) {
+  background: var(--cm-elev);
+  border-color: var(--cm-line);
+  color: var(--cm-text);
+}
+
+.tool-group button:disabled {
+  opacity: 0.4;
+}
+
+/* 折到第二行时，分析动作贴右 */
+.action-group {
+  margin-left: auto;
+}
+
+.topbar button {
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  line-height: 1.2;
+  box-shadow: none;
+}
+
+.icon-btn {
+  min-width: 26px;
+  padding: 6px 5px;
+  font-size: 13px;
+}
+
+.topbar button.primary,
+.topbar button.primary:hover:not(:disabled) {
+  background: var(--cm-accent);
+  border-color: var(--cm-accent);
+  color: #fff;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.topbar button.primary:hover:not(:disabled) {
+  background: var(--cm-accent-hi);
+  border-color: var(--cm-accent-hi);
+}
+
+.topbar .zoom,
+.zoom {
+  width: 42px;
+  font-size: 12px;
+  color: var(--cm-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.proj,
+.tool-group select {
+  width: 172px;
+  height: 28px;
+  background: var(--cm-panel);
+  border: 1px solid var(--cm-line);
+  border-radius: 6px;
+  color: var(--cm-text);
+  padding: 0 8px;
+}
+
+.tool-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--cm-line);
+  margin: 0 6px;
+}
+
+/* 侧栏 */
+.palette,
+.inspector {
+  border-color: var(--cm-line);
+}
+
+.panel-title {
+  color: var(--cm-muted);
+  font-size: 11px;
+  letter-spacing: 0.4px;
+}
+
+.inspector input,
+.inspector select,
+.palette select {
+  background: var(--cm-panel);
+  border: 1px solid var(--cm-line);
+  color: var(--cm-text);
+}
+
+.inspector input,
+.inspector select {
+  height: 30px;
+}
+
+/* 属性面板里的「下拉 + 按钮」一行：别让 select 的 100% 宽把按钮挤成竖排 */
+.inspector .row select,
+.inspector .row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.inspector .row button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* 画布：平板底色，不要蓝色光晕 */
+.canvas {
+  background: #0f1115;
+}
+
+.legend {
+  left: 16px;
+  bottom: 14px;
+  gap: 6px 14px;
+  max-width: 52%;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(16, 18, 21, 0.86);
+  border: 1px solid var(--cm-line);
+  backdrop-filter: none;
+  color: var(--cm-muted);
+  font-size: 11px;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.legend i {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  box-shadow: none;
+}
+
+.canvas-tip {
+  right: 16px;
+  bottom: 16px;
+  color: var(--cm-muted);
+  font-size: 10.5px;
+}
+
+/* 节点文字 */
+.node-name {
+  fill: #e6e8ec;
+  letter-spacing: 0;
+}
+
+.node-icon {
+  fill: #cfd6e2;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.node-meta {
+  fill: #8b909a;
+}
+
+/* 底部面板：直角、细边，页签用下划线 */
+.dock {
+  background: var(--cm-panel);
+  border-top: 1px solid var(--cm-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dock-body {
+  background-image: none;
+}
+
+.dock-resizer::after {
+  content: '';
+  display: block;
+  width: 32px;
+  height: 2px;
+  margin: 3px auto;
+  border-radius: 1px;
+  background: var(--cm-line-strong);
+}
+
+.dock-resizer:hover::after {
+  background: var(--cm-dim);
+}
+
+.tabs {
+  padding: 0 12px;
+  gap: 2px;
+  border-bottom: 1px solid var(--cm-line);
+}
+
+.tabs button,
+.tabs button.active {
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 8px 10px 6px;
+  color: var(--cm-dim);
+  font-size: 12.5px;
+}
+
+.tabs button:hover:not(.active) {
+  background: transparent;
+  color: var(--cm-text);
+}
+
+.tabs button.active {
+  color: var(--cm-text);
+  border-bottom-color: var(--cm-accent);
+  font-weight: 500;
+}
+
+.insight-row {
+  border-bottom: 1px solid var(--cm-line);
+}
+
+.insight-row b {
+  color: var(--cm-dim);
+}
+
+/* 弹窗 */
+.dialog-mask,
+.overlay {
+  background: rgba(6, 7, 9, 0.72);
+  backdrop-filter: none;
+}
+
+.dialog {
+  width: 340px;
+  background: var(--cm-panel);
+  border: 1px solid var(--cm-line-strong);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.dialog-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dialog-title::before {
+  content: none;
+}
+
+.history-modal {
+  background: var(--cm-panel);
+  border: 1px solid var(--cm-line-strong);
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* 滚动条：细、灰，不抢焦点 */
+.app *::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.app *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.app *::-webkit-scrollbar-thumb {
+  background: #2b3039;
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.app *::-webkit-scrollbar-thumb:hover {
+  background: #3a4049;
+  background-clip: padding-box;
+}
+
+.app button:focus-visible,
+.app input:focus-visible,
+.app select:focus-visible {
+  outline: 1px solid var(--cm-accent);
+  outline-offset: 1px;
 }
 </style>

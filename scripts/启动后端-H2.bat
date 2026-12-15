@@ -9,10 +9,6 @@ if not exist "target\cloudmirror.jar" (
   exit /b 1
 )
 
-if "%JAVA_HOME%"=="" (
-  set "JAVA_HOME=C:\Users\swhc6\.jdks\openjdk-25.0.1"
-)
-
 echo 启动后端 H2 模式（不需要 MySQL），数据文件在 backend\data\
-"%JAVA_HOME%\bin\java.exe" -jar target\cloudmirror.jar --spring.profiles.active=h2
+java -jar target\cloudmirror.jar --spring.profiles.active=h2
 pause

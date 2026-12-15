@@ -8,15 +8,16 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 根路径提示页：直接访问 8080 时告诉你去哪儿。
+ * 接口索引：根路径 / 交给前端页面，接口清单放在 /api 与 /api/info。
  */
 @RestController
 public class IndexController {
 
-    @GetMapping("/")
+    @GetMapping({"/api", "/api/info"})
     public Result<Map<String, String>> index() {
         Map<String, String> links = new LinkedHashMap<>();
         links.put("app", "云镜推演（CloudMirror Deduction）");
+        links.put("ui", "/");
         links.put("health", "/api/health");
         links.put("swagger", "/swagger-ui.html");
         links.put("apiDocs", "/v3/api-docs");

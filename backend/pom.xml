@@ -13,7 +13,7 @@
 
     <groupId>com.cloudmirror</groupId>
     <artifactId>cloudmirror</artifactId>
-    <version>0.1.0</version>
+    <version>0.11.0</version>
     <name>cloudmirror</name>
     <description>云镜推演 - 面向云原生系统的故障传播分析与恢复决策平台</description>
 
@@ -29,6 +29,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- 运行指标：/actuator/metrics、/actuator/health，压测与答辩演示都要用 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
         <!-- 参数校验 -->

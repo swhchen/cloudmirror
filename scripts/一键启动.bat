@@ -1,6 +1,9 @@
 @echo off
 chcp 65001 >nul
 title 云镜推演 - 一键启动
+echo 启动 AI 诊断服务（8010，未配 Key 时走规则诊断）...
+start "云镜推演-AI服务" cmd /k "%~dp0启动AI服务.bat"
+
 echo 启动后端（H2 模式，不需要 MySQL）...
 start "云镜推演-后端" cmd /k "%~dp0启动后端-H2.bat"
 

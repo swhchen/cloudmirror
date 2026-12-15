@@ -27,6 +27,9 @@ public class HealthController {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    /** 与 pom.xml 的 project.version 保持一致，升级时一起改 */
+    private static final String VERSION = "0.11.0";
+
     private final JdbcTemplate jdbc;
 
     public HealthController(JdbcTemplate jdbc) {
@@ -37,7 +40,7 @@ public class HealthController {
     public Result<Map<String, Object>> health() {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("app", "cloudmirror");
-        data.put("version", "0.1.0");
+        data.put("version", VERSION);
         data.put("time", LocalDateTime.now().format(TIME));
         data.put("traceId", MDC.get(TraceIdFilter.TRACE_ID));
 

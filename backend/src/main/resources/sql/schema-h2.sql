@@ -85,6 +85,10 @@ CREATE TABLE IF NOT EXISTS asm_edge (
   latency_ms     INT,
   strong         TINYINT NOT NULL DEFAULT 1,
   weight         DECIMAL(4,2) NOT NULL DEFAULT 1.00,
+  retry_count    INT NOT NULL DEFAULT 0,
+  timeout_ms     INT NOT NULL DEFAULT 0,
+  circuit_open   TINYINT NOT NULL DEFAULT 0,
+  degradable     TINYINT NOT NULL DEFAULT 0,
   description    VARCHAR(300),
   created_at     DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -267,3 +271,29 @@ CREATE INDEX IF NOT EXISTS idx_rs_plan ON recovery_strategy (plan_id);
 -- v2：时间窗与级联结论落库（已有库平滑升级）
 ALTER TABLE propagation_analysis ADD COLUMN IF NOT EXISTS window_seconds INT;
 ALTER TABLE propagation_analysis ADD COLUMN IF NOT EXISTS cascade_summary VARCHAR(500);
+
+CREATE TABLE IF NOT EXISTS ai_diagnosis (
+  id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+  project_id      BIGINT NOT NULL,
+  analysis_id     BIGINT,
+  source          VARCHAR(30) NOT NULL,
+  model           VARCHAR(60),
+  latency_ms      INT,
+  degraded_reason VARCHAR(500),
+  evidence_json   VARCHAR(1500),
+  content         CLOB NOT NULL,
+  created_at      DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ai_project ON ai_diagnosis (project_id);
+
+CREATE TABLE IF NOT EXISTS asm_rule_config (
+  id                BIGINT AUTO_INCREMENT PRIMARY KEY,
+  rule_code         VARCHAR(10) NOT NULL,
+  enabled           BOOLEAN DEFAULT TRUE,
+  weight            DECIMAL(4,2) DEFAULT 1.00,
+  severity_override VARCHAR(10),
+  params            VARCHAR(500),
+  note              VARCHAR(200),
+  updated_at        DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_rule_code ON asm_rule_config (rule_code);

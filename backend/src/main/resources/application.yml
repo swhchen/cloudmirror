@@ -1,15 +1,26 @@
 server:
   port: 8080
 
+# 运行指标：/actuator/health（含数据库）与 /actuator/metrics（JVM / HTTP 耗时）
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+
 spring:
   application:
     name: cloudmirror
 
   datasource:
-    # 本机默认 127.0.0.1:3306；Docker 里用 DB_URL 环境变量覆盖（指向 mysql 服务）
+    # 数据库地址：本地默认 127.0.0.1:3306；Docker 里用 DB_URL 环境变量覆盖
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/cloudmirror?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
     username: ${MYSQL_USER:root}
-    password: ${MYSQL_PASSWORD:123456}
+    # 密码不再写默认值：必须通过环境变量或 application-local.yml（已被 .gitignore 忽略）注入
+    password: ${MYSQL_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 10
@@ -55,3 +66,18 @@ cloudmirror:
   ai:
     # Python AI 服务地址；连不上会自动降级为本地规则诊断
     base-url: ${AI_BASE_URL:http://127.0.0.1:8010}
+    # 单次调用超时（秒）
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:10}
+  analysis:
+    # 级联失效模型里「平时负载占容量」的假设值（0.6 = 六成负载）
+    baseline-utilization: ${CASCADE_BASELINE_UTILIZATION:0.6}
+    # 重试放大系数：每多一次重试，传播强度放大多少（0.15 → 3 次重试约 +45%）
+    retry-amplification: ${RETRY_AMPLIFICATION:0.15}
+    # 熔断/降级吸收系数：可降级的依赖把传播强度打折到多少
+    degradation-absorption: ${DEGRADATION_ABSORPTION:0.7}
+  recovery:
+    # 多动作恢复序列的加权评分权重（秒 + cost权重×成本 + risk权重×风险）
+    weights:
+      time: ${RECOVERY_WEIGHT_TIME:1}
+      cost: ${RECOVERY_WEIGHT_COST:30}
+      risk: ${RECOVERY_WEIGHT_RISK:30}

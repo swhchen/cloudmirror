@@ -12,6 +12,7 @@ import com.cloudmirror.service.rule.impl.R09CircularDependency;
 import com.cloudmirror.service.rule.impl.R10EntryUnreachable;
 import com.cloudmirror.service.rule.impl.R11OrphanNode;
 import com.cloudmirror.service.rule.impl.R12RedundancyIncomplete;
+import com.cloudmirror.service.rule.impl.R13RetryStorm;
 import com.cloudmirror.service.rule.ValidationModel.Edge;
 import com.cloudmirror.service.rule.ValidationModel.Group;
 import com.cloudmirror.service.rule.ValidationModel.Member;
@@ -49,7 +50,8 @@ class ValidateEngineTest {
                 new R09CircularDependency(),
                 new R10EntryUnreachable(),
                 new R11OrphanNode(),
-                new R12RedundancyIncomplete()));
+                new R12RedundancyIncomplete(),
+                new R13RetryStorm()));
     }
 
     // ---------- 测试夹具：电商系统 ----------
@@ -374,10 +376,10 @@ class ValidateEngineTest {
     }
 
     @Test
-    @DisplayName("规则级汇总：12 条规则全在，基线全通过；超配后 R04 变未通过")
+    @DisplayName("规则级汇总：13 条规则全在，基线全通过；超配后 R04 变未通过")
     void ruleStatusShouldCoverAllRules() {
         ValidateResult ok = engine().validate(ecommerce().ctx());
-        assertEquals(12, ok.ruleStatus().size());
+        assertEquals(13, ok.ruleStatus().size());
         assertTrue(ok.ruleStatus().stream().allMatch(ValidateResult.RuleStatus::passed));
 
         Fixture bad = ecommerce();
